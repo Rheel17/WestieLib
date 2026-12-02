@@ -167,6 +167,8 @@ void SyncEngine::change_holds(int change) {
 
 void SyncEngine::work(const std::stop_token& stop) {
     clear_work_folder();
+    // Before the pool starts, so no download places a file meanwhile
+    library_.forget_missing_files(events_);
     MatchQueue tracks;
     // Whether a fetch may have brought tracks to match since they were last looked for
     bool fetched = true;

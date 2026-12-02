@@ -13,6 +13,8 @@
 
 #include "ResourceIds.h"
 #include "core/library/ResolveRemovals.h"
+#include "core/library/WaitForNextUpdate.h"
+#include "core/state/EffectiveMetadata.h"
 #include "core/matching/ConfirmMatch.h"
 #include "core/matching/ExcludeTracks.h"
 #include "core/matching/YtmOverride.h"
@@ -24,13 +26,16 @@
 #include "platform/win32/Clipboard.h"
 #include "platform/win32/ShellOpen.h"
 #include "platform/win32/UniqueHandle.h"
+#include "platform/win32/Utf16.h"
 #include "platform/win32/Win32Error.h"
+#include "ui/ArtistsText.h"
 #include "ui/commands/CommandMenu.h"
 #include "ui/dialogs/AboutDialog.h"
 #include "ui/dialogs/AddPlaylistDialog.h"
 #include "ui/dialogs/ChooseMatchDialog.h"
 #include "ui/dialogs/DeleteFilesDialog.h"
 #include "ui/dialogs/MatchChoice.h"
+#include "ui/dialogs/MissingFilesDialog.h"
 #include "ui/dialogs/RemovePlaylistDialog.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/framework/DeferredPositions.h"
@@ -56,8 +61,10 @@ constexpr framework::Size InitialWindowDips{1280, 800};
 constexpr framework::Size MinimumWindowDips{1100, 680};
 constexpr UINT StateRowsMessage = WM_APP + 2;
 constexpr UINT OpenChoicesMessage = WM_APP + 3;
+constexpr UINT OpenMissingFilesMessage = WM_APP + 4;
 constexpr UINT_PTR StateTimer = 1;
 constexpr UINT_PTR ChoiceTimer = 2;
+constexpr UINT_PTR MissingFilesTimer = 3;
 constexpr std::chrono::seconds StateInterval{1};
 // How soon Choose a match tries again to open by itself, after something kept it from it
 constexpr std::chrono::milliseconds ChoiceRetry{1000};
@@ -188,6 +195,10 @@ LRESULT MainWindow::handle_message(UINT message, WPARAM wparam, LPARAM lparam) {
     case OpenChoicesMessage:
         choices_posted_ = false;
         open_choices();
+        return 0;
+    case OpenMissingFilesMessage:
+        missing_files_posted_ = false;
+        open_missing_files();
         return 0;
     case WM_COMMAND:        on_command(wparam, lparam); return 0;
     case WM_INITMENUPOPUP:  on_init_menu_popup(reinterpret_cast<HMENU>(wparam), HIWORD(lparam) != 0); return Window::handle_message(message, wparam, lparam);
@@ -405,6 +416,11 @@ void MainWindow::on_timer(WPARAM timer) {
     if (timer == ChoiceTimer) {
         KillTimer(hwnd(), ChoiceTimer);
         open_choices();
+        return;
+    }
+    if (timer == MissingFilesTimer) {
+        KillTimer(hwnd(), MissingFilesTimer);
+        open_missing_files();
         return;
     }
     if (timer != StateTimer) {
@@ -727,6 +743,45 @@ bool MainWindow::choice_held_back() const {
     return dialog || in_menu || GetCapture() != nullptr || IsIconic(hwnd());
 }
 
+void MainWindow::offer_missing_files() {
+    // From a message of its own, not from the events that found them
+    if (missing_files_.any_waiting() && !std::exchange(missing_files_posted_, true)) {
+        platform::win32::check(PostMessageW(hwnd(), OpenMissingFilesMessage, 0, 0), "PostMessageW");
+    }
+}
+
+void MainWindow::open_missing_files() {
+    if (choice_held_back()) {
+        platform::win32::check(SetTimer(hwnd(), MissingFilesTimer, static_cast<UINT>(ChoiceRetry.count()), nullptr), "SetTimer");
+        return;
+    }
+    std::shared_ptr<const core::State> state = library_.snapshot();
+    std::vector<std::string> tracks = missing_files_.take(*state);
+    if (tracks.empty()) {
+        return;
+    }
+    std::vector<MissingFileRow> rows;
+    for (const std::string& key : tracks) {
+        const core::Track& track = state->tracks.at(key);
+        core::TrackMetadata metadata = core::effective_metadata(*state, track);
+        rows.push_back({
+            .title = platform::win32::to_utf16(metadata.title),
+            .artists = artists_text(metadata.artists),
+            // The error holds the name the file had
+            .file = platform::win32::to_utf16(track.error),
+        });
+    }
+    switch (MissingFilesDialog(std::move(rows)).choose(hwnd())) {
+    case MissingFilesChoice::NextUpdate: core::wait_for_next_update(library_, logger_, tracks); break;
+    case MissingFilesChoice::Now:        sync_.retry(tracks); break;
+    case MissingFilesChoice::Exclude:    core::exclude_tracks(library_, logger_, tracks); break;
+    case MissingFilesChoice::Later:      break;
+    }
+    show_playlists();
+    // Tracks an update found while it was open take their turn now
+    offer_missing_files();
+}
+
 // Each track once, though a playlist may list it more than once
 std::vector<TrackRow> MainWindow::selected_tracks_in(std::initializer_list<StatusTab> tabs) const {
     std::vector<TrackRow> tracks;
@@ -928,6 +983,7 @@ void MainWindow::on_core_events() {
     log_.show_added();
     show_tools();
     offer_choices();
+    offer_missing_files();
 }
 
 void MainWindow::apply_event(const core::ToolsRunChanged& event) {
@@ -1024,6 +1080,11 @@ void MainWindow::apply_event(const core::TracksMerged& event) {
 
 void MainWindow::apply_event(const core::SyncFinished&) {
     sync_board_.finish();
+    state_outdated_ = true;
+}
+
+void MainWindow::apply_event(const core::FilesMissing& event) {
+    missing_files_.add(event.tracks);
     state_outdated_ = true;
 }
 

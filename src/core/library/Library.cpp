@@ -2,6 +2,7 @@
 
 #include <exception>
 #include <format>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -9,7 +10,9 @@
 #include <vector>
 
 #include "core/json/Utf8Path.h"
+#include "core/library/FilesMissing.h"
 #include "core/library/LibraryFileName.h"
+#include "core/library/MissingFiles.h"
 #include "core/library/WindowsNames.h"
 #include "core/log/LogLevel.h"
 #include "core/log/LogText.h"
@@ -92,6 +95,67 @@ std::optional<std::filesystem::path> Library::place(const std::string& track_key
         throw;
     }
     return file;
+}
+
+// Nothing is left on disk to change, so the save needs none of the file work
+void Library::forget_missing_files(EventSink& events) {
+    std::scoped_lock lock(mutex_);
+    std::shared_ptr<const State> before = state_.snapshot();
+    std::optional<std::set<std::filesystem::path>> missing = missing_files(*before);
+    if (!missing) {
+        return;
+    }
+    if (!missing->empty()) {
+        std::vector<MissingFile> forgotten;
+        try {
+            state_.update([&](State& state) { forgotten = core::forget_missing_files(state, *missing); });
+        } catch (const std::exception& error) {
+            log_.write(LogLevel::Error, std::format("Couldn't save the state: {}", one_line(error.what())));
+            return;
+        }
+        for (const MissingFile& file : forgotten) {
+            std::string_view outcome = file.outcome == MissingOutcome::Gone ? ", so the track is gone" : "";
+            log_.write(
+                    LogLevel::Warning, std::format("\"{}\" is missing from the library folder{}", to_utf8(file.file), outcome),
+                    track_subject(*before, file.track)
+            );
+        }
+    }
+    // Those found earlier and not decided on are asked about again
+    FilesMissing asked{.tracks = tracks_missing_files(*state_.snapshot())};
+    if (!asked.tracks.empty()) {
+        events.emit(std::move(asked));
+    }
+}
+
+std::optional<std::set<std::filesystem::path>> Library::missing_files(const State& state) {
+    std::vector<std::filesystem::path> files;
+    for (const Track& track : state.tracks | std::views::values) {
+        if (!track.file.empty()) {
+            files.push_back(track.file);
+        }
+    }
+    if (files.empty()) {
+        return std::set<std::filesystem::path>{};
+    }
+    std::filesystem::path library = settings_.current().library_path;
+    std::set<std::filesystem::path> missing;
+    try {
+        // A drive that isn't plugged in would otherwise empty the library
+        if (!files_.exists(library)) {
+            log_.write(LogLevel::Warning, std::format("The library folder \"{}\" isn't there, so its files weren't checked", to_utf8(library)));
+            return std::nullopt;
+        }
+        for (const std::filesystem::path& file : files) {
+            if (!files_.exists(library / file)) {
+                missing.insert(file);
+            }
+        }
+    } catch (const std::exception& error) {
+        log_.write(LogLevel::Warning, std::format("Couldn't check the library's files: {}", one_line(error.what())));
+        return std::nullopt;
+    }
+    return missing;
 }
 
 std::filesystem::path Library::move_in(const State& state, const std::string& track_key, const TaggedAudio& audio, const std::filesystem::path& library) {

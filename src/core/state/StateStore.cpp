@@ -52,7 +52,8 @@ struct FailureName {
 };
 
 constexpr std::array FailureNames = {
-    FailureName{TrackFailure::NoMatch, "noMatch"}, FailureName{TrackFailure::Search, "search"}, FailureName{TrackFailure::Download, "download"}
+    FailureName{TrackFailure::NoMatch, "noMatch"}, FailureName{TrackFailure::Search, "search"}, FailureName{TrackFailure::Download, "download"},
+    FailureName{TrackFailure::Missing, "missing"}
 };
 
 struct DoubtName {

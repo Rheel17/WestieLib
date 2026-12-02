@@ -236,7 +236,7 @@ picked the same YouTube Music id (`ccccccccccc`) that WCS lists, so the two sour
 | `ytmOverride`    | See YouTube Music id resolution                                                 |
 | `edits`            | User edits from `editTrack`: any of `title`, `artists`, `album`, `year`, and `cover: true` for a custom cover in `covers\`. They win over source values, and syncs never overwrite them |
 | `status`           | See below                                                                       |
-| `failure`, `error` | Set with `failed`. One of `noMatch` (no usable candidate; `error` lists the searched queries), `search` (the search itself failed, for example without a network; `error` holds why), or `download` (a tool failed; `error` holds its last output lines) |
+| `failure`, `error` | Set with `failed`. One of `noMatch` (no usable candidate; `error` lists the searched queries), `search` (the search itself failed, for example without a network; `error` holds why), `download` (a tool failed; `error` holds its last output lines), or `missing` (its file is gone from the library folder; `error` holds the file's name; see Library › Missing files) |
 | `file`             | File name in the library                                                        |
 | `addedAt`          | When the track entered the state                                                |
 
@@ -246,10 +246,10 @@ picked the same YouTube Music id (`ccccccccccc`) that WCS lists, so the two sour
 |--------------|------------------------------------------------------------------------|
 | `pending`    | Known from a playlist, waiting to be downloaded                        |
 | `downloaded` | File is in the library, tagged                                         |
-| `failed`     | Last attempt failed; `failure` and `error` hold the reason; retried on the next sync or by `retry` |
+| `failed`     | Last attempt failed; `failure` and `error` hold the reason; retried on the next sync or by `retry`. A `missing` file waits for the user instead of the next sync |
 | `orphaned`   | None of its sources is in a playlist anymore; waiting for a keep/remove decision |
 | `kept`       | None of its sources is in a playlist anymore; kept by choice           |
-| `excluded`   | The user decided it isn't on YouTube Music; no run matches or downloads it. Only a track without a file that `failed` with `noMatch` or needs review can be excluded; `failure` and `error` stay |
+| `excluded`   | The user decided it isn't on YouTube Music, or doesn't want its missing file back; no run matches or downloads it. Only a track without a file that `failed` with `noMatch` or `missing`, or needs review, can be excluded; `failure` and `error` stay |
 
 **YouTube Music id resolution.** A track's YouTube Music id is the first of:
 1. its `ytmOverride`;
@@ -1004,6 +1004,31 @@ The Library places finished files and handles the library folder as a whole.
   the state stays as it was saved. So the rules hold for merges, overrides, fetches that change a source's values,
   removals, and later for `editTrack`.
 - **Removal.** Files are deleted through `FileOps`, not sent to the Recycle Bin.
+- **Missing files.** A file deleted or moved out of the library folder by hand leaves its track behind. As the app
+  starts and as each update starts, `Library::forget_missing_files` looks for every track's `file` (`FileOps::exists`)
+  and, when some are gone, applies `forget_missing_files` (`src/core/library/MissingFiles`, pure) in one save:
+  - the track loses `file` and `ytmId`;
+  - a `downloaded` one becomes `failed` with `failure: missing` and the file's name as `error`. It doesn't download by
+    itself: the user decides (ui.md, Dialogs › Missing files);
+  - a `pending` or `failed` one (an override that waits to download again) keeps its status: it downloads anyway;
+  - an `orphaned` or `kept` one is deleted with its sources, as `prune_tracks` does for a track without a file: nothing
+    is left to keep or remove.
+
+  Nothing is left on disk to change, so it saves without the file work above. Each track gets a Warning line, `"<file>"
+  is missing from the library folder` (`…, so the track is gone` for a deleted one). The user's answer is one of:
+  - download again now: `retry`, which starts a run of its own for them, or joins the run going;
+  - download again on the next update: `waitForNextUpdate` (`wait_for_next_update`), which makes the `missing` ones
+    `pending` without their failure, so the next update of a playlist that lists them downloads them (during an update
+    that updates their playlist, that one);
+  - exclude: `excludeTracks`. Include again makes it `pending`, and it downloads again.
+
+  A `missing` track the user hasn't decided on stays `failed`; `retry` and `excludeTracks` apply to it as to any. After
+  each check, `FilesMissing` names every `failed` track with `failure: missing` (`tracks_missing_files`), those found
+  before and not decided on as well as the new ones, so the user is asked again at each start and update until they
+  decide. When the library folder itself isn't there, as with a drive that isn't plugged in, nothing is checked and the log gets a Warning
+  `The library folder "<path>" isn't there, so its files weren't checked`: a missing folder never empties the library.
+  A look that fails otherwise (a drive that isn't ready) changes nothing either, with a Warning `Couldn't check the
+  library's files: <reason>`.
 - **Relocation.** `relocateLibrary(newPath)` updates `libraryPath`; all `file` entries are relative, so they stay valid.
 - **Rebuild.** `rebuildState()` scans the library folder for `.opus` and `.flac` files. From each one it reads
   `WESTIELIB_SOURCE` / `WESTIELIB_YTMID` and the regular tags, and recreates the track and its sources.
@@ -1139,7 +1164,9 @@ downloads. Its changes to tracks go through `Library`, so files follow merges an
 - `cancel()` and `stop()` end the run. The playlist being fetched keeps its previous state, apart from the pages a
   Spotify fetch already read (as for a failure); a track being matched or downloaded stays as it was, and a download's
   work folder is removed; the queues are dropped, and nothing more is written. A run starts by removing what an
-  earlier one left in `work\`.
+  earlier one left in `work\`, and by forgetting the files gone from the library folder (Library › Missing files),
+  with a `FilesMissing` for the tracks the user decides on. The startup check sends one too; the event queue holds it
+  until the window takes events.
 - Every run ends with `SyncFinished`, cancelled or not.
 
 The UI calls a run an *update*, and its first step for a playlist, the fetch, *syncing* (`ui.md`, Vocabulary). The
@@ -1163,6 +1190,7 @@ cancelled`.
 | `confirmMatch(trackKey)`                 | Sets `confirmed` on the match the track's id comes from, then merges the track into one that already has that id |
 | `excludeTracks(trackKeys)`               | Sets `excluded` on the tracks that can be excluded; the others are left as they are |
 | `includeTracks(trackKeys)`               | Sets `excluded` tracks back to `pending`, without their failure, so the next run matches them again (or they need review again) |
+| `waitForNextUpdate(trackKeys)`           | Sets tracks whose file is `missing` back to `pending`, without their failure, so the next update of their playlists downloads them |
 | `searchCandidates(sourceKey, query?)`    | Lists candidates for a Spotify source, searching YouTube Music's songs; answers with `CandidateSearchResults` |
 | `editTrack(trackKey, edits, coverImage?)` | Stores `edits` and an optional custom cover. Re-tags the file, renames it when artists or title changed, emits `TrackUpdated` |
 | `setSettings(settings)`                  | Saves `settings.json`; applies to the next run                 |
@@ -1191,6 +1219,7 @@ cancelled`.
 
 | `TrackUpdated`                 | track key (tags, cover or file changed)         |
 | `TracksMerged`                 | deleted track key, surviving track key          |
+| `FilesMissing`                 | the tracks whose file is gone from the library folder and that wait for the user (`missing`) |
 | `CandidateSearchResults`           | request number, candidates, error               |
 | `ToolsRunChanged`              | whether a ToolManager run is going              |
 | `ToolStatus`                   | tool, state, installed release, percent, error  |
@@ -1209,7 +1238,8 @@ A burst of events then costs one update, so the window keeps up with a fast sync
 
 1. Acquire the single-instance mutex.
 2. Delete a leftover `WestieLib.exe.old`.
-3. Load `settings.json`, `state.json`, `remote.json`, `tools.json`.
+3. Load `settings.json`, `state.json`, `remote.json`, `tools.json`, and forget the files gone from the library folder
+   (Library › Missing files).
 4. SelfUpdater check (may restart the process).
 5. RemoteConfig fetch.
 6. ToolManager installs missing tools and, with `autoUpdateTools`, updates the others.

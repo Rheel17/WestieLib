@@ -70,3 +70,9 @@
 #define IDC_CHOOSE_OPEN_BY_ITSELF  1212
 #define IDC_CHOOSE_NEXT            1213
 #define IDC_CHOOSE_EXCLUDE         1214
+
+#define IDD_MISSING_FILES         103
+#define IDC_MISSING_TEXT          1300
+#define IDC_MISSING_LIST          1301
+#define IDC_MISSING_NOW           1302
+#define IDC_MISSING_EXCLUDE       1303

@@ -91,6 +91,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int show_command) {
         westie::platform::win32::Win32TimeZone time_zone;
         westie::core::Log log(files, data / L"logs", time_zone, events);
         westie::core::Library library(state, files, settings_store, log);
+        // The queue holds what it finds until the window takes events
+        library.forget_missing_files(events);
         westie::core::ToolFolder tool_folder(data / L"tools");
         westie::core::ToolManager tools(
                 {.files = files, .http = http, .hasher = hasher, .archives = archives}, service_url(L"WESTIELIB_GITHUB_API", "https://api.github.com"),

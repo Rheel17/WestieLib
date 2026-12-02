@@ -55,9 +55,11 @@ set(TAGLIB_INCLUDE_DIRS
 set(MATCHING_SOURCES
 	src/core/download/DownloadProgress.cpp
 	src/core/download/UnavailableError.cpp
+	src/core/json/Utf8Path.cpp
 	src/core/library/ApplyRemovals.cpp
 	src/core/library/FileChanges.cpp
 	src/core/library/LibraryFileName.cpp
+	src/core/library/MissingFiles.cpp
 	src/core/library/WindowsNames.cpp
 	src/core/log/LogText.cpp
 	src/core/matching/Credits.cpp
@@ -97,9 +99,9 @@ add_executable(WestieLib WIN32
 	src/core/download/Downloader.cpp
 	src/core/github/GitHubReleases.cpp
 	src/core/json/IsoTime.cpp
-	src/core/json/Utf8Path.cpp
 	src/core/library/Library.cpp
 	src/core/library/ResolveRemovals.cpp
+	src/core/library/WaitForNextUpdate.cpp
 	src/core/log/Log.cpp
 	src/core/log/LogSubject.cpp
 	src/core/matching/CandidateSearch.cpp
@@ -189,6 +191,7 @@ add_executable(WestieLib WIN32
 	src/ui/dialogs/PlayButton.cpp
 	src/ui/dialogs/PlaylistLinkCheck.cpp
 	src/ui/dialogs/DeleteFilesDialog.cpp
+	src/ui/dialogs/MissingFilesDialog.cpp
 	src/ui/dialogs/RemovePlaylistDialog.cpp
 	src/ui/dialogs/RowPlayButtons.cpp
 	src/ui/dialogs/SettingsDialog.cpp
@@ -272,6 +275,7 @@ add_executable(WestieLib WIN32
 	src/ui/main/MainMenu.cpp
 	src/ui/main/MainWindow.cpp
 	src/ui/main/MatchChoices.cpp
+	src/ui/main/MissingFileChoices.cpp
 	src/ui/main/StateRows.cpp
 	src/ui/main/StateRowsWorker.cpp
 	src/ui/main/WindowPlacement.cpp

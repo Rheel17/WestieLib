@@ -1,17 +1,21 @@
+#include <algorithm>
 #include <format>
 #include <map>
 #include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Checks.h"
 #include "UnitChecks.h"
 #include "core/library/ApplyRemovals.h"
 #include "core/library/FileChanges.h"
+#include "core/library/MissingFiles.h"
 #include "core/state/MergeTracks.h"
 #include "core/state/PruneTracks.h"
 #include "core/state/State.h"
+#include "core/sync/TracksToDownload.h"
 
 namespace westie::tests {
 
@@ -140,6 +144,45 @@ void check_renames() {
     check(none.retagged.empty() && none.dropped.empty(), "no change, no file work");
 }
 
+void check_missing_files() {
+    core::State state;
+    add(state, "spotify:gone", downloaded("Gone.opus"), song("Gone"));
+    add(state, "spotify:there", downloaded("There.opus", OtherId), song("There", std::string(OtherId)));
+    add(state, "spotify:again", {.ytm_id = std::string(OtherId), .status = core::TrackStatus::Pending, .file = "Again.opus"}, song("Again"));
+    add(state, "spotify:orphan", {.status = core::TrackStatus::Orphaned, .file = "Orphan.opus"}, song("Orphan"));
+    add(state, "spotify:kept", {.status = core::TrackStatus::Kept, .file = "Kept.opus"}, song("Kept"));
+    add(state, "spotify:fileless", {}, song("Fileless"));
+    state.playlists["spotify:list"].sources = {"spotify:gone", "spotify:there", "spotify:again", "spotify:fileless"};
+    std::vector<core::MissingFile> forgotten = core::forget_missing_files(state, {"Gone.opus", "Again.opus", "Orphan.opus", "Kept.opus"});
+    check(forgotten.size() == 4, std::format("tracks with a missing file: {}, expected 4", forgotten.size()));
+
+    const core::Track& gone = state.tracks.at("spotify:gone");
+    bool failed = gone.status == core::TrackStatus::Failed && gone.failure == core::TrackFailure::Missing && gone.error == "Gone.opus" &&
+                  gone.file.empty() && gone.ytm_id.empty();
+    check(failed, "a Downloaded track whose file is missing fails with the file's name, without a file or its id");
+    check(state.sources.at("spotify:gone").match.has_value(), "it keeps its match, so it downloads the same id again");
+    check(state.tracks.at("spotify:there").file == "There.opus", "a track whose file is there is left alone");
+    const core::Track& waiting = state.tracks.at("spotify:again");
+    check(waiting.status == core::TrackStatus::Pending && waiting.file.empty(), "a track waiting to download again loses its old file, and waits");
+    check(!state.tracks.contains("spotify:orphan") && !state.sources.contains("spotify:orphan"), "a Removed track without its file goes");
+    check(!state.tracks.contains("spotify:kept") && !state.sources.contains("spotify:kept"), "a Kept track without its file goes");
+    check(state.tracks.contains("spotify:fileless"), "a track without a file is left alone");
+    auto count = [&](core::MissingOutcome outcome) { return std::ranges::count(forgotten, outcome, &core::MissingFile::outcome); };
+    bool outcomes = count(core::MissingOutcome::Missing) == 1 && count(core::MissingOutcome::Waiting) == 1 && count(core::MissingOutcome::Gone) == 2;
+    check(outcomes, "one for the user to decide on, one waiting already, two gone");
+    check(!core::needs_download(state, gone), "the missing one doesn't download by itself");
+    add(state, "spotify:earlier", {.status = core::TrackStatus::Failed, .failure = core::TrackFailure::Missing, .error = "Earlier.opus"}, song("Earlier"));
+    std::vector<std::string> asked = core::tracks_missing_files(state);
+    check(asked == std::vector<std::string>{"spotify:earlier", "spotify:gone"}, std::format("asked about: {}, expected the one found and the earlier one", asked.size()));
+
+    add(state, "spotify:failed", {.status = core::TrackStatus::Failed, .failure = core::TrackFailure::Download}, song("Failed"));
+    std::vector<std::string> next = core::wait_for_next_update(state, {"spotify:gone", "spotify:gone", "spotify:failed", "spotify:there"});
+    check(next == std::vector<std::string>{"spotify:gone"}, std::format("waiting for the next update: {}, expected only the missing one", next.size()));
+    bool pending = gone.status == core::TrackStatus::Pending && gone.failure == core::TrackFailure::None && gone.error.empty();
+    check(pending && core::needs_download(state, gone), "it waits without its failure, and downloads on the next update");
+    check(core::tracks_missing_files(state) == std::vector<std::string>{"spotify:earlier"}, "a track waiting for the next update isn't asked about");
+}
+
 }
 
 void check_file_rules() {
@@ -149,6 +192,7 @@ void check_file_rules() {
     check_returning();
     check_removals();
     check_renames();
+    check_missing_files();
 }
 
 }

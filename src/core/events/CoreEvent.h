@@ -2,6 +2,7 @@
 
 #include <variant>
 
+#include "core/library/FilesMissing.h"
 #include "core/log/LogLine.h"
 #include "core/matching/CandidateSearchResults.h"
 #include "core/playlists/PlaylistLookedUp.h"
@@ -25,6 +26,6 @@ namespace westie::core {
 using CoreEvent = std::variant<
         ToolsRunChanged, ToolStatus, ToolsChecked, PlaylistLookedUp, SyncQueued, PlaylistFetching, PlaylistPageFetched, PlaylistFetched, PlaylistFetchFailed,
         TracksQueued, TrackMatching, DownloadsQueued, TrackDownloading, TrackProgress, DownloadsWaiting, TrackStatusChanged, TracksMerged, SyncFinished, CandidateSearchResults,
-        LogLine>;
+        FilesMissing, LogLine>;
 
 }

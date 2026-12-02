@@ -9,7 +9,7 @@
 
 namespace westie::core {
 
-// No match was found for it, or its match needs review, and it has no file
+// No match was found for it, its match needs review, or its file is missing, and it has no file
 bool can_exclude(const State& state, const Track& track);
 // The tracks each changes; the others are left as they are
 std::vector<std::string> exclude_tracks(State& state, const std::vector<std::string>& tracks);

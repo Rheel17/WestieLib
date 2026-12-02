@@ -430,14 +430,14 @@ const SONGS = [
 	["Earned It", "The Weeknd", "Fifty Shades of Grey (Original Motion Picture Soundtrack)", 2015, "4:37", "W"],
 	["Locked Out of Heaven", "Bruno Mars", "Unorthodox Jukebox", 2012, "3:53", "WC"],
 	["Valerie", "Mark Ronson;Amy Winehouse", "Version", 2007, "3:39", "W"],
-	["Back to Black", "Amy Winehouse", "Back to Black", 2006, "4:01", "W"],
+	["Back to Black", "Amy Winehouse", "Back to Black", 2006, "4:01", "W", { st: "failed", missing: true }],
 	["Uptown Funk", "Mark Ronson;Bruno Mars", "Uptown Special", 2014, "4:30", "WC"],
 	["Blinding Lights", "The Weeknd", "After Hours", 2020, "3:20", "W"],
 	["Levitating", "Dua Lipa", "Future Nostalgia", 2020, "3:23", "W"],
 	["Sunday Morning", "Maroon 5", "Songs About Jane", 2002, "4:05", "W"],
 	["Butterflies", "Kacey Musgraves", "Golden Hour", 2018, "3:39", "W"],
 	["Shallow", "Lady Gaga;Bradley Cooper", "A Star Is Born Soundtrack", 2018, "3:35", "W"],
-	["Rolling in the Deep", "Adele", "21", 2011, "3:48", "W"],
+	["Rolling in the Deep", "Adele", "21", 2011, "3:48", "W", { st: "failed", missing: true }],
 	["Rumour Has It", "Adele", "21", 2011, "3:43", "WC"],
 	["Stand By Me", "Ben E. King", "Don't Play That Song!", 1962, "2:57", "W"],
 	["Treasure", "Bruno Mars", "Unorthodox Jukebox", 2012, "2:58", "W"],
@@ -537,6 +537,9 @@ function buildBase() {
 		if (t.status === 'failed' && x.noMatch) {
 			Object.assign(t, { noMatch: true, ytmId: null, mt: null, conf: null, errTitle: 'No match on YouTube Music',
 				error: `Searched "The Late Hours Sway With Me (WCS Edit)": no usable results\nSearched "The Late Hours Sway With Me": no usable results` });
+		} else if (t.status === 'failed' && x.missing) {
+			// Its file was deleted from the library folder by hand
+			Object.assign(t, { missing: true, errTitle: 'File missing' });
 		} else if (t.status === 'failed') {
 			Object.assign(t, { errTitle: 'Couldn’t download', error: errorLines(t.ytmId) });
 		}
@@ -821,6 +824,7 @@ function trackInspector(s, t, cfg) {
 	if (review) [icon, word, expl] = ['warn', 'Needs review', ''];
 	if (t.dup) [icon, word, expl] = [dupIcon(t), 'Duplicate', `Duplicate of track #${t.dupAt} in this playlist.`];
 	if (t.noMatch) expl = 'No match found.';
+	if (t.missing) expl = 'Its file is gone from the library folder.';
 	let st = `<div class="stl">${ic(icon, icon === 'syncing' ? 'spin' : '')}${word}</div>${expl ? `<div class="expl">${expl}</div>` : ''}`;
 	if (review) st += `<div class="doubts">${doubtLines(t).map(line => `<div>• ${line}</div>`).join('')}</div>`;
 	if (t.errTitle) st += `<div class="errhd">${t.errTitle}</div>`;
@@ -834,6 +838,7 @@ function trackInspector(s, t, cfg) {
 	// Only a track without a file can be excluded
 	if (review) acts.push(btn('Confirm match'), btn('Choose match…'), ...(t.file ? [] : [btn('Exclude')]));
 	if (t.noMatch) acts.push(btn('Choose match…'), btn('Exclude'), btn('Retry'));
+	else if (t.missing) acts.push(btn('Retry'), btn('Exclude'));
 	else if (t.status === 'failed') acts.push(btn('Retry'));
 	if (t.status === 'orphaned') acts.push(btn('Keep'), btn('Delete file…'));
 	if (!t.noMatch && t.status !== 'orphaned' && t.status !== 'downloading') acts.push(btn('Edit track…'));
@@ -1072,6 +1077,22 @@ function chooseMatchDialog(t, found, next) {
 		<div class="df"><span class="chk" style="margin-right:auto"><i>${CHECK}</i>Open by itself when an update needs a choice</span>${t.file ? '' : btn('Exclude')}${next ? btn('Next') : ''}${btn('Use this match', 'def')}${btn('Cancel')}</div><span class="grip">${ic('grip')}</span></div>`;
 }
 
+// Opens by itself when the start or an update finds Downloaded tracks whose files are gone from the library folder
+function missingFilesDialog(s) {
+	const gone = [...s.tracks.values()].filter(t => t.missing);
+	const rows = gone.map(t => `<tr><td class="c0">${esc(t.title)}</td><td>${esc(t.artists.join(', '))}</td><td>${esc(fileName(t.artists, t.title))}</td></tr>`).join('');
+	return `<div class="dlg" style="width:680px">${dlgTitle('Missing files')}
+		<div class="db">
+			<p>${gone.length === 1 ? 'This file is' : 'These files are'} gone from the library folder:</p>
+			<div class="lv mini" style="height:200px"><table>
+				<colgroup><col style="width:200px"><col style="width:160px"><col></colgroup>
+				<thead><tr><th>Title</th><th>Artists</th><th class="fill" style="padding:0 6px">File</th></tr></thead>
+				<tbody>${rows}</tbody>
+			</table></div>
+		</div>
+		<div class="df">${btn('Download on next update', 'def')}${btn('Download now')}${btn('Exclude')}${btn('Cancel')}</div></div>`;
+}
+
 function editTrackDialog(t) {
 	return `<div class="dlg" style="width:620px">${dlgTitle('Edit track')}
 		<div class="db">
@@ -1109,6 +1130,7 @@ function dialogHtml(s, cfg) {
 		case 'choose': return chooseMatchDialog(t, true);
 		case 'nomatch': return chooseMatchDialog(t, false, true);
 		case 'edit': return editTrackDialog(t);
+		case 'missing': return missingFilesDialog(s);
 		default: return '';
 	}
 }
@@ -1268,6 +1290,17 @@ const SCREENS = [
 			'Parallel downloads and the pause between tracks map to <code>concurrency</code> and <code>delayBetweenTracksSeconds</code>.',
 			'Update tools automatically is on by default. With it off, tools only update through Check for updates, which also runs SelfUpdater.',
 			'Rebuild runs <code>rebuildState</code> after a TaskDialog confirmation.',
+		],
+	},
+	{
+		id: 'missing', title: 'Missing files dialog', state: base,
+		cfg: { scope: 'all', tab: 'all', sort: 'title', sel: ['Best Part'], inactive: true, dialog: 'missing' },
+		cap: 'The start or an update found Downloaded tracks whose files were deleted or moved out of the library folder.',
+		notes: [
+			'The tracks are Failed with <i>File missing</i> by now, and an update doesn’t download them until this dialog, or Retry, says so.',
+			'Download on next update makes them Waiting. Download now downloads only these tracks, as Retry does. Exclude makes them Excluded.',
+			'Cancel leaves them Failed. Their cards then read <i>Its file is gone from the library folder.</i>, with Retry and Exclude.',
+			'It waits while another dialog or a menu is open, as Choose a match does when it opens by itself.',
 		],
 	},
 	{

@@ -20,8 +20,8 @@ bool can_exclude(const State& state, const Track& track) {
     if (!track.file.empty()) {
         return false;
     }
-    bool no_match = track.status == TrackStatus::Failed && track.failure == TrackFailure::NoMatch;
-    return no_match || (track.status == TrackStatus::Pending && needs_review(state, track));
+    bool unwanted = track.status == TrackStatus::Failed && (track.failure == TrackFailure::NoMatch || track.failure == TrackFailure::Missing);
+    return unwanted || (track.status == TrackStatus::Pending && needs_review(state, track));
 }
 
 std::vector<std::string> exclude_tracks(State& state, const std::vector<std::string>& tracks) {

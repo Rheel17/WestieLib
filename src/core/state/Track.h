@@ -9,7 +9,7 @@ namespace westie::core {
 
 enum class TrackStatus { Pending, Downloaded, Failed, Orphaned, Kept, Excluded };
 
-enum class TrackFailure { None, NoMatch, Search, Download };
+enum class TrackFailure { None, NoMatch, Search, Download, Missing };
 
 struct Track {
     // The first one created the track, and its key is the track's

@@ -74,7 +74,9 @@ downloaded track is **Downloaded**.
 
 In the Status column, Needs review wins over Downloaded and Waiting and shows ⚠, because review is the state the user
 can act on. A track that needs review doesn't download until its match is confirmed or another one chosen
-(`arch.md`, YouTube Music id resolution), so it is a Waiting one. Duplicate wins over all of them, but only in the Status column and the inspector's status line: a
+(`arch.md`, YouTube Music id resolution), so it is a Waiting one. A Downloaded track whose file was deleted or moved
+out of the library folder is Failed, with `File missing`, from the next start or update, and a dialog asks what to
+do with it (see Dialogs › Missing files; `arch.md`, Library › Missing files). Duplicate wins over all of them, but only in the Status column and the inspector's status line: a
 duplicate counts under its track's status everywhere else.
 
 **Needs review.** A Spotify track needs review when its YouTube Music id comes from a match the Matcher wasn't sure of (`arch.md`,
@@ -82,7 +84,8 @@ Matcher › Verdict: a Review, with the doubts that made it one) and that the us
 stays apart: it doesn't merge into a track that already has that id.
 
 **Excluded.** A track the Matcher found nothing for, or whose match needs review, can be excluded when the user has
-decided it isn't on YouTube Music, as with a DJ edit. Updates then leave it alone: they don't search for it and don't
+decided it isn't on YouTube Music, as with a DJ edit. So can a track whose file is missing, when the user doesn't want
+it back. Updates then leave it alone: they don't search for it and don't
 download it. It stays in its playlists and shows in the Excluded tab, and the playlist rows don't count it: their bar
 reads `98/98` and their check mark is green once the other tracks are downloaded, and the track doesn't make the row
 taller. **Include again** makes it Waiting, so the next update searches for it again (or, with a match to review,
@@ -525,6 +528,7 @@ own actions, such as selecting a playlist, show their rows at once.
     |----------------|-----------------------------------------|
     | Needs review   | `Choose match…`, `Edit track…`          |
     | Failed, no match | `Choose match…`, `Retry`              |
+    | Failed, file missing | `Retry`, `Exclude`                |
     | Failed, other  | `Retry`, `Edit track…`                  |
     | Downloaded, Waiting | `Edit track…`                      |
     | Kept           | `Edit track…`, `Delete file…`           |
@@ -557,7 +561,8 @@ So far the track card shows a downloading track as Waiting, without its percenta
 holds, the year, and the file's name with `Show in folder`. It shows the
 status with its explanation, a failure's reason and error, and the Audio rows of the YouTube Music id that a
 YouTube Music source, the Matcher or an override chose. The actions so far are `Choose match…`, for Needs review and
-for Failed, no match, `Exclude` after it for those without a file, `Retry` for Failed, after them, `Include again`
+for Failed, no match, `Exclude` after it for those without a file, `Retry` for Failed, after them (`Retry` and `Exclude`
+for a missing file), `Include again`
 and `Choose match…` for Excluded, and `Keep` and `Delete file…` for Removed (`Delete file…` alone for Kept). The ISRC and `Edit track…` come with their features, and so do the selection card's bulk actions; until
 then the Track menu's Keep and Delete file act on every selected track they apply to.
 
@@ -604,7 +609,7 @@ The track card, from the top, in DIPs:
   |--------------|-------------|
   | Downloaded   | The file is in the library and tagged. |
   | Waiting      | Downloads on the next update. |
-  | Failed       | Retried on the next update. A failed match says "No match found." instead |
+  | Failed       | Retried on the next update. A failed match says "No match found." instead, and a missing file "Its file is gone from the library folder." |
   | Removed      | No longer in any playlist. The file is still in the library. |
   | Kept         | No longer in any playlist, but kept. |
   | Duplicate    | Duplicate of track #12 in this playlist. (The original's position) |
@@ -628,7 +633,8 @@ The track card, from the top, in DIPs:
   (`version_difference`, `arch.md`, Matcher). A match without doubts that still needs review (one from before the
   Matcher stored them) shows the one line `Low confidence`.
 
-  A failed track's reason follows 8 px below in red, on a 16 px line. A failure other than no match adds 4 px below
+  A failed track's reason follows 8 px below in red, on a 16 px line (`File missing` for a missing file). A failure
+  other than no match or a missing file adds 4 px below
   the box: a 1 px `#C5C5C5`
   border, 4 px padding at the top and bottom and 6 px at the sides, and the last two lines of the error in Consolas
   at 11/12 of the message font's size, wrapped.
@@ -1040,6 +1046,37 @@ Modal dialogs follow native behavior: the main window turns inactive, and nothin
     several). Buttons `Delete` and `Cancel`, with Cancel the default. It counts the selected tracks that are Removed
     or Kept, which are the ones it deletes; Keep, without a confirmation, makes the selected Removed ones Kept.
   - Rebuild says it replaces track entries.
+- **Missing files** asks what to do with Downloaded tracks whose files are gone from the library folder (`arch.md`,
+  Library › Missing files). It opens by itself as the app starts and as an update starts, when tracks are Failed with
+  `File missing`: those just found, and those found before that nobody decided on. A dialog of the app's
+  own, like Add playlist, at a fixed size:
+
+  ```
+  Missing files                                                    ✕
+    These files are gone from the library folder:
+    ┌──────────────────────┬────────────────┬─────────────────────┐
+    │ Title                │ Artists        │ File                │
+    ├──────────────────────┼────────────────┼─────────────────────┤
+    │ Held                 │ Slowpoke       │ Slowpoke - Held.opus│
+    │ Spot On              │ Ann            │ Ann - Spot On.opus  │
+    └──────────────────────┴────────────────┴─────────────────────┘
+          [Download on next update] [Download now] [Exclude] [Cancel]
+  ```
+
+  - title `Missing files`; the line `These files are gone from the library folder:` (`This file is …` for one);
+  - a list with `Title`, `Artists` and `File` columns, a row per track in the order of their keys, each with
+    its effective title and artists and the file's name. It shows about 9 rows and scrolls for more; rows can be
+    selected but the buttons act on every row;
+  - `Download on next update` (default): Waiting, so the next update of their playlists downloads them (during an
+    update of their playlist, that one);
+  - `Download now`: as Retry, only these tracks, without updating their playlists; during an update they join it;
+  - `Exclude`: Excluded, until Include again;
+  - `Cancel` (also Esc and the ✕), which leaves them Failed with `File missing`, for Retry or Exclude on the card or in
+    the Track menu. The dialog asks about them again on the next start or update; Exclude is how to stop it asking.
+  - Tracks found while it is open, or while it waits, are asked about after it, in a dialog of their own. It waits as
+    Choose a match does when it opens by itself: while another dialog or a menu is open, a mouse button is held, or
+    the window is minimized. A track that is no longer Failed with a missing file by then (Retry, Exclude, or its
+    playlist removed) is left out.
 - **First run** has no playlists, so the main panel shows its welcome screen (see Main panel › First run). Tools install
   in the meantime, and the status bar shows their progress.
 
@@ -1064,6 +1101,8 @@ Modal dialogs follow native behavior: the main window turns inactive, and nothin
 | `PlaylistFetched` / `PlaylistFetchFailed` | playlist row (name, count, `Couldn't fetch`), infobar, log |
 | `TrackUpdated` | table row, inspector |
 | `TracksMerged` | the deleted track's row disappears; the selection and inspector move to the surviving track |
+| `FilesMissing` | the Missing files dialog (Dialogs) |
+| `waitForNextUpdate` | the Missing files dialog's `Download on next update` |
 | `RemovalsPending` | infobar, Removed tab |
 | `ToolStatus` / `AppUpdate` | status bar, infobar, Settings |
 | `LogLine` | log pane |

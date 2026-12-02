@@ -10,6 +10,7 @@
 
 #include <windows.h>
 
+#include "core/library/FilesMissing.h"
 #include "core/library/Library.h"
 #include "core/log/Log.h"
 #include "core/log/LogLine.h"
@@ -60,6 +61,7 @@
 #include "ui/log/LogPanel.h"
 #include "ui/main/MainLayout.h"
 #include "ui/main/MatchChoices.h"
+#include "ui/main/MissingFileChoices.h"
 #include "ui/main/StateRows.h"
 #include "ui/main/StateRowsWorker.h"
 #include "ui/main/WindowPlacement.h"
@@ -145,6 +147,8 @@ private:
     void offer_choices();
     void open_choices();
     bool choice_held_back() const;
+    void offer_missing_files();
+    void open_missing_files();
     void open_library_folder() const;
     void open_log_folder() const;
     void open_playlist_page() const;
@@ -187,6 +191,7 @@ private:
     void apply_event(const core::TracksMerged& event);
     void apply_event(const core::SyncFinished& event);
     void apply_event(const core::CandidateSearchResults& results);
+    void apply_event(const core::FilesMissing& event);
     void apply_event(const core::LogLine& line);
     void on_command(WPARAM wparam, LPARAM lparam);
     void on_activate(WORD state);
@@ -257,6 +262,9 @@ private:
     bool choices_posted_ = false;
     // It opened by itself, so tracks that come to wait show Next
     bool choosing_by_itself_ = false;
+    // The tracks whose files the start or an update found gone, for the Missing files dialog
+    MissingFileChoices missing_files_;
+    bool missing_files_posted_ = false;
     // Last, so its thread is joined before the rest goes
     StateRowsWorker state_rows_worker_;
 };

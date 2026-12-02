@@ -2,7 +2,8 @@
 # and ffmpeg. Each file lands in the library under its artists and title, tagged, with a cover from Spotify or the
 # cropped thumbnail; a failed download keeps yt-dlp's error and is tried again; the format and the cover follow the
 # settings, and a library folder Windows can't create fails the downloads. Files follow the state: a source joining a
-# track re-tags its file, a track that leaves every playlist is Removed, and Keep and Delete file decide on it.
+# track re-tags its file, a track that leaves every playlist is Removed, and Keep and Delete file decide on it; a file
+# deleted from the library folder fails the track, and Missing files asks what to do with it.
 # Dot-sourced by ui-checks.ps1.
 
 # A state.json with these playlists, never synced, added a day apart in this order
@@ -356,3 +357,99 @@ Wait-Closed $dialog
 for ($i = 0; $i -lt 100 -and (Test-Syncing $h); $i++) { Start-Sleep -Milliseconds 100 }
 Check '  closed: the next one downloads' (@(Get-DownloadRuns | Select-Object -Skip $downloads) -join ' ') 'trackHOLD08 ytspDownAccept000000001'
 Stop-App $app
+
+"--- Run 8: files gone from the library folder"
+# BM_CLICK on a Missing files button: 1 Download on next update, 1302 Download now, 1303 Exclude, 2 Cancel
+function Close-MissingFiles($dialog, [int]$button) {
+	[void][W]::PostMessageW([W]::GetDlgItem($dialog, $button), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+	Wait-Closed $dialog
+	Start-Sleep -Milliseconds 300
+}
+
+# Waits for the update that Download again now starts, and for its end
+function Wait-Retried($hwnd) {
+	for ($i = 0; $i -lt 20 -and -not (Test-Syncing $hwnd) -and (Get-SavedDownloads) -notlike '* downloaded *'; $i++) { Start-Sleep -Milliseconds 100 }
+	for ($i = 0; $i -lt 100 -and (Test-Syncing $hwnd); $i++) { Start-Sleep -Milliseconds 100 }
+	Start-Sleep -Milliseconds 200
+}
+
+$HeldDownloaded = 'trackHOLD08 downloaded [Slowpoke - Held.opus] trackHOLD08'
+$HeldMissing = 'trackHOLD08 failed []  | missing Slowpoke - Held.opus'
+function Get-HeldState {
+	$held = (Get-SavedState).tracks.'ytm:trackHOLD08'
+	"$(Get-SavedDownloads) | $($held.failure) $($held.error)" -replace ' \|  $', ''
+}
+
+Write-DownloadPlaylists 'ytm:PLhold1'
+Remove-Item (Join-Path $LibraryDir '*') -Force
+$heldFile = Join-Path $LibraryDir 'Slowpoke - Held.opus'
+$app = Start-App
+$h = $app.Hwnd
+Invoke-UpdateAll $h
+Check 'Update all: downloaded' (Get-SavedDownloads) $HeldDownloaded
+Remove-Item $heldFile
+$downloads = @(Get-DownloadRuns).Count
+Invoke-UpdateAll $h
+$dialog = Wait-OwnedWindow $h
+Check 'Its file deleted, Update all: Missing files asks | the track failed, not downloaded' (
+	"$([W]::TextOf($dialog)) | $(Get-HeldState) | $(@(Get-DownloadRuns | Select-Object -Skip $downloads).Count)") "Missing files | $HeldMissing | 0"
+Check '  log' ((Get-LogText) -match 'WARNING "Slowpoke - Held\.opus" is missing from the library folder \[Held; track ytm:trackHOLD08\]') 'True'
+$missingList = [W]::GetDlgItem($dialog, 1301)
+Check '  its text and list' (
+	"$([W]::TextOf([W]::GetDlgItem($dialog, 1300))) | $([W]::SendMessageW($missingList, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)) | $([W]::ListViewRow($missingList, 0))") (
+	'This file is gone from the library folder: | 1 | Held | Slowpoke | Slowpoke - Held.opus')
+if ($Screenshot) { Save-Screenshot $dialog ("$($Screenshot -replace '\.png$', '')-missing-files.png") }
+Close-MissingFiles $dialog 1302
+Wait-Retried $h
+Check '  Download again now: downloaded again under its name' "$(@(Get-DownloadRuns | Select-Object -Skip $downloads) -join ' ') | $(Get-SavedDownloads)" (
+	"trackHOLD08 | $HeldDownloaded")
+Stop-App $app
+
+Remove-Item $heldFile
+$app = Start-App
+$h = $app.Hwnd
+$dialog = Wait-OwnedWindow $h
+Check 'Deleted while the app was closed: Missing files asks at the start' "$([W]::TextOf($dialog)) | $(Get-HeldState)" "Missing files | $HeldMissing"
+Close-MissingFiles $dialog 1
+Check '  Download again on the next update: Waiting' "$(Get-HeldState) | $(Get-StatusTip $h 0)" 'trackHOLD08 pending []  | Waiting'
+Check '  log' ((Get-LogText) -match 'INFO    Downloads again on the next update \[Held; track ytm:trackHOLD08\]') 'True'
+Invoke-UpdateAll $h
+Check '  Update all: downloaded again' (Get-SavedDownloads) $HeldDownloaded
+
+Remove-Item $heldFile
+Invoke-UpdateAll $h
+$dialog = Wait-OwnedWindow $h
+Close-MissingFiles $dialog 2
+Select-TrackRow $h 0
+$card = Wait-TrackCard $h 'ytm:trackHOLD08'
+Check 'Cancel: Failed, its card offers Retry and Exclude' "$(Get-HeldState) | $($card -replace '^.* / Status / ', 'Status / ' -replace ' / Source / .*$', '')" (
+	"$HeldMissing | Status / Failed / Its file is gone from the library folder. / File missing / Retry / Exclude")
+$downloads = @(Get-DownloadRuns).Count
+Invoke-UpdateAll $h
+$dialog = Wait-OwnedWindow $h
+Check '  Update all: asked again, not downloaded' (
+	"$([W]::TextOf($dialog)) | $([W]::ListViewRow([W]::GetDlgItem($dialog, 1301), 0)) | $(@(Get-DownloadRuns | Select-Object -Skip $downloads).Count)") (
+	'Missing files | Held | Slowpoke | Slowpoke - Held.opus | 0')
+Close-MissingFiles $dialog 2
+Send-Command $h '&Retry'
+Wait-Retried $h
+Check '  Track > Retry: downloaded again' (Get-SavedDownloads) $HeldDownloaded
+
+Remove-Item $heldFile
+Invoke-UpdateAll $h
+$dialog = Wait-OwnedWindow $h
+Close-MissingFiles $dialog 1303
+Check 'Exclude: Excluded, keeping its failure' (Get-HeldState) 'trackHOLD08 excluded []  | missing Slowpoke - Held.opus'
+Send-Command $h '&Include again'
+Start-Sleep -Milliseconds 300
+Invoke-UpdateAll $h
+Check '  Include again, Update all: downloaded again' (Get-SavedDownloads) $HeldDownloaded
+Stop-App $app
+
+# A library folder that isn't there, as on a drive that isn't plugged in, leaves the tracks as they are
+Set-SavedSetting libraryPath (Join-Path $LibraryDir 'unplugged')
+$app = Start-App
+Check 'The library folder isn''t there: nothing forgotten' (Get-SavedDownloads) 'trackHOLD08 downloaded [Slowpoke - Held.opus] trackHOLD08'
+Check '  log' ((Get-LogText) -match 'WARNING The library folder ".*\\unplugged" isn''t there, so its files weren''t checked') 'True'
+Stop-App $app
+Set-SavedSetting libraryPath $LibraryDir

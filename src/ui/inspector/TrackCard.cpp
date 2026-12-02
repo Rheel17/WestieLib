@@ -173,13 +173,14 @@ int TrackCard::arrange(int width, framework::DeferredPositions* positions) const
     } else {
         layout.hide(reason_.hwnd());
     }
-    // The searched queries say nothing that helps choose a match
-    if (track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch && !error_text_.first_sentence.empty()) {
+    // The searched queries say nothing that helps choose a match, and a missing file's name is the error
+    bool error_box = track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch && track_.failure != core::TrackFailure::Missing;
+    if (error_box && !error_text_.first_sentence.empty()) {
         layout.block(error_.hwnd(), dpi.scale(ErrorGapDips), error_.height_for(width));
     } else {
         layout.hide(error_.hwnd());
     }
-    if (track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch && !error_text_.rest.empty()) {
+    if (error_box && !error_text_.rest.empty()) {
         layout.block(more_.hwnd(), dpi.scale(ErrorGapDips), line_height_);
     } else {
         layout.hide(more_.hwnd());
@@ -221,6 +222,8 @@ void TrackCard::arrange_actions(CardLayout& layout) const {
         show_actions(layout, {&choose_});
     } else if (track_.failure == core::TrackFailure::NoMatch) {
         show_actions(layout, {&choose_, &exclude_, &retry_});
+    } else if (track_.failure == core::TrackFailure::Missing) {
+        show_actions(layout, {&retry_, &exclude_});
     } else if (track_.row.counts_as == StatusTab::Excluded) {
         show_actions(layout, {&include_, &choose_});
     } else if (track_.failure != core::TrackFailure::None) {
