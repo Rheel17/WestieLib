@@ -33,7 +33,7 @@ struct StatusName {
 
 constexpr std::array StatusNames = {
     StatusName{TrackStatus::Pending, "pending"},   StatusName{TrackStatus::Downloaded, "downloaded"}, StatusName{TrackStatus::Failed, "failed"},
-    StatusName{TrackStatus::Orphaned, "orphaned"}, StatusName{TrackStatus::Kept, "kept"},
+    StatusName{TrackStatus::Orphaned, "orphaned"}, StatusName{TrackStatus::Kept, "kept"}, StatusName{TrackStatus::Excluded, "excluded"},
 };
 
 struct PlaylistJson {

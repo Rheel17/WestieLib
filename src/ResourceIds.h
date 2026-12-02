@@ -32,6 +32,7 @@
 #define IDI_PLAY                  63
 #define IDI_PLAY_DISABLED         64
 #define IDI_DUPLICATE_SYNCED      65
+#define IDI_EXCLUDED              66
 #define IDD_SETTINGS             100
 #define IDC_LIBRARY_FOLDER        1000
 #define IDC_BROWSE_LIBRARY_FOLDER 1001
@@ -68,3 +69,4 @@
 #define IDC_CHOOSE_QUERY_LABEL     1211
 #define IDC_CHOOSE_OPEN_BY_ITSELF  1212
 #define IDC_CHOOSE_NEXT            1213
+#define IDC_CHOOSE_EXCLUDE         1214

@@ -7,6 +7,7 @@
 #include "UnitChecks.h"
 #include "core/state/State.h"
 #include "core/sync/TracksToDownload.h"
+#include "core/sync/TracksToMatch.h"
 
 namespace westie::tests {
 
@@ -45,17 +46,22 @@ void check_downloads_to_queue() {
     add(state, "spotify:overridden", {.ytm_override = "overridden1"}, matched(0.75));
     add(state, "spotify:noMatch", {.status = core::TrackStatus::Failed, .failure = core::TrackFailure::NoMatch});
     add(state, "ytm:notListed01", {});
+    // The user decided they aren't on YouTube Music: neither matched nor downloaded
+    add(state, "spotify:excluded", {.status = core::TrackStatus::Excluded, .failure = core::TrackFailure::NoMatch});
+    add(state, "spotify:excludedReview", {.status = core::TrackStatus::Excluded}, matched(0.75));
 
     std::chrono::system_clock::time_point day{};
     state.playlists["spotify:second"] = {
         .added_at = day + std::chrono::hours(24),
-        .sources = {"spotify:unmatched", "spotify:accepted", "spotify:review", "spotify:confirmed", "spotify:overridden", "spotify:noMatch", "ytm:pending0001"},
+        .sources = {"spotify:unmatched", "spotify:accepted", "spotify:review", "spotify:confirmed", "spotify:overridden", "spotify:noMatch", "ytm:pending0001",
+                    "spotify:excluded", "spotify:excludedReview"},
     };
     state.playlists["ytm:first"] = {.added_at = day, .sources = {"ytm:failedDown1", "ytm:downloaded1", "ytm:pending0001"}};
 
     std::string actual = queue_text(state);
     std::string expected = "ytm:failedDown1 [1] / ytm:pending0001 [2] / spotify:accepted [1] / spotify:confirmed [1] / spotify:overridden [1]";
     check(actual == expected, std::format("tracks to download: {}, expected {}", actual, expected));
+    CHECK(core::needs_match(state, state.tracks.at("spotify:noMatch")) && !core::needs_match(state, state.tracks.at("spotify:excluded")));
 }
 
 }

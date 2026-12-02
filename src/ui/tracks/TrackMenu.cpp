@@ -14,6 +14,8 @@ constexpr std::array TrackItems = {
     command_item(CommandId::EditTrack, L"&Edit track…\tEnter"),
     framework::MenuSeparator,
     command_item(CommandId::Retry, L"&Retry"),
+    command_item(CommandId::Exclude, L"E&xclude"),
+    command_item(CommandId::IncludeAgain, L"&Include again"),
     command_item(CommandId::Keep, L"&Keep"),
     command_item(CommandId::DeleteFiles, L"&Delete file…"),
     framework::MenuSeparator,

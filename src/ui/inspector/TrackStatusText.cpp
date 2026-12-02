@@ -11,6 +11,7 @@ int status_icon(StatusTab status) {
     case StatusTab::Failed:      return IDI_FAILED;
     case StatusTab::Removed:     return IDI_REMOVED;
     case StatusTab::Kept:        return IDI_KEPT;
+    case StatusTab::Excluded:    return IDI_EXCLUDED;
     default:                     return IDI_WAITING;
     }
 }
@@ -20,10 +21,11 @@ const wchar_t* status_explanation(StatusTab status, core::TrackFailure failure) 
         return L"No match found.";
     }
     switch (status) {
-    case StatusTab::Synced:  return L"The file is in the library and tagged.";
-    case StatusTab::Failed:  return L"Retried on the next update.";
-    case StatusTab::Removed: return L"No longer in any playlist. The file is still in the library.";
-    case StatusTab::Kept:    return L"No longer in any playlist, but kept.";
+    case StatusTab::Synced:   return L"The file is in the library and tagged.";
+    case StatusTab::Failed:   return L"Retried on the next update.";
+    case StatusTab::Removed:  return L"No longer in any playlist. The file is still in the library.";
+    case StatusTab::Kept:     return L"No longer in any playlist, but kept.";
+    case StatusTab::Excluded: return L"Updates don't search for it or download it.";
     // Needs review shows its doubts instead (doubt_list)
     default: return L"Downloads on the next update.";
     }

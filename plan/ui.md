@@ -69,6 +69,7 @@ downloaded track is **Downloaded**.
 | (unconfirmed low-confidence match) | Needs review         | amber warning triangle             |
 | `orphaned`         | Removed                              | orange circle with slash           |
 | `kept`             | Kept                                 | gray pin                           |
+| `excluded`         | Excluded                             | gray no-entry sign: a filled circle with a white bar |
 | (a playlist's later entry of a track) | Duplicate         | two overlapping gray squares, nearly square-cornered |
 
 In the Status column, Needs review wins over Downloaded and Waiting and shows ⚠, because review is the state the user
@@ -79,6 +80,13 @@ duplicate counts under its track's status everywhere else.
 **Needs review.** A Spotify track needs review when its YouTube Music id comes from a match the Matcher wasn't sure of (`arch.md`,
 Matcher › Verdict: a Review, with the doubts that made it one) and that the user hasn't confirmed. Until then the match
 stays apart: it doesn't merge into a track that already has that id.
+
+**Excluded.** A track the Matcher found nothing for, or whose match needs review, can be excluded when the user has
+decided it isn't on YouTube Music, as with a DJ edit. Updates then leave it alone: they don't search for it and don't
+download it. It stays in its playlists and shows in the Excluded tab, and the playlist rows don't count it: their bar
+reads `98/98` and their check mark is green once the other tracks are downloaded, and the track doesn't make the row
+taller. **Include again** makes it Waiting, so the next update searches for it again (or, with a match to review,
+needs review again), and choosing a match for it includes it too. A track with a file can't be excluded.
 
 **Waiting for tools.** Work that needs a tool waits while that tool isn't installed, and only then; work that doesn't
 need it goes ahead. Waiting isn't failing: the hourglass is gray and still, unlike ✕ for a failed download and ⚠ for
@@ -117,14 +125,14 @@ Each menu lists its items top to bottom; ─ is a separator. Shortcuts are right
 |-------|-------|
 | File  | Add playlist… (Ctrl+N), Remove playlist…, ─, Open library folder, ─, Exit (Ctrl+Q) |
 | Update | Update all (F5), Update selected playlist, ─, Cancel |
-| Track | Confirm match, Choose match…, Edit track… (Enter), ─, Retry, Keep, Delete file…, ─, Show in folder, Show in log, Open on YouTube Music, Open on Spotify |
+| Track | Confirm match, Choose match…, Edit track… (Enter), ─, Retry, Exclude, Include again, Keep, Delete file…, ─, Show in folder, Show in log, Open on YouTube Music, Open on Spotify |
 | View  | Log (Ctrl+L), ─, Columns… |
 | Tools | Settings… (Ctrl+Alt+S), Check for updates, ─, Rebuild library from files…, Locate library folder…, ─, Open log folder |
 | Help  | About WestieLib |
 
 Access keys: the menu bar has **F**ile, **U**pdate, **T**rack, **V**iew, T**o**ols and **H**elp (Track and Tools can't
 share T). The items, in order: File **A**dd, **R**emove, **O**pen, E**x**it; Update **A**ll, **S**elected, **C**ancel;
-Track **C**onfirm, C**h**oose, **E**dit, **R**etry, **K**eep, **D**elete, **S**how in folder, Show in **l**og,
+Track **C**onfirm, C**h**oose, **E**dit, **R**etry, E**x**clude, **I**nclude again, **K**eep, **D**elete, **S**how in folder, Show in **l**og,
 **Y**ouTube Music, S**p**otify;
 View **L**og, **C**olumns; Tools **S**ettings, **U**pdates, **R**ebuild, **F**older, **L**og folder; Help **A**bout.
 
@@ -151,7 +159,10 @@ The toolbar has `+ Add playlist`, `⟳ Update all ▾`, `■ Cancel` and `⚙ Se
     `Choose match…` needs exactly one selected row whose entry the Matcher matches: a Spotify track, or a YouTube Music
     entry whose id is unavailable (`arch.md`, Unavailable ids). `Retry` needs a selected row whose
     track failed, and retries every such track the selection holds; it is enabled during an update too, whose queues
-    the tracks join. `Show in folder` needs exactly one selected row whose track has a file. `Show in log` needs a
+    the tracks join. `Exclude` needs a selected row that needs review or whose track failed because no match was
+    found, with no file, and excludes every such track the selection holds; `Include again` needs a selected row whose
+    track is excluded, and includes every such track. `Show in folder` needs exactly one selected row whose track has a
+    file. `Show in log` needs a
     selected row. `Open on YouTube Music` needs exactly one selected row whose track has a YouTube Music id, the one
     the card's Audio section shows, and opens its `music.youtube.com/watch` page. `Open on Spotify` needs exactly one
     selected row whose track has a Spotify source, and opens its `open.spotify.com/track` page: the row's own entry when
@@ -224,7 +235,7 @@ With no playlists, the list reads `No playlists yet.` in gray.
 |------|---------|
 | 1 | Source logo (the YouTube Music or Spotify icon, 14 px) and the name in semibold. The name comes from the look-up in Add playlist and is refreshed by every sync. A playlist stored without a name (by an earlier version) reads `YouTube Music playlist` or `Spotify playlist` until its first sync |
 | 2 | `55 tracks` |
-| 3 | downloaded/total bar, then `51/55` |
+| 3 | downloaded/total bar, then `51/55`; the total leaves out excluded tracks, which line 4 doesn't count either |
 | 4 | non-zero counts only: `3 waiting, 1 failed, 2 to review` in gray / red / amber. Left out when all are zero |
 | 5 | status icon, last-update text, update control (see below); during an update, its phase instead |
 
@@ -405,16 +416,16 @@ The bar has 8 px of padding at the top and sides and 4 px under it, with 8 px be
 A strip of flat buttons with counts. Exactly one button is selected. The counts take the scope, the search and
 the source into account, so each button shows how many rows it would list:
 
-`All │ Downloaded │ Waiting │ Needs review │ Failed │ Duplicates │ Removed │ Kept`
+`All │ Downloaded │ Waiting │ Needs review │ Failed │ Duplicates │ Removed │ Kept │ Excluded`
 
 - Each button reads its word and its count, as in `Needs review 3`. The buttons are 22 px tall with 8 px at the
   sides of the text. The strip has 4 px above it, 8 px at the sides and 2 px under it. The selected button has the
   pressed button colors, a button under the mouse the hover color (border `#CCE8FF`), and a 1×14 px `#C9C9C9` line
   separates the buttons.
-- `Removed` and `Kept` appear only when their count is not zero, or while they are selected.
+- `Removed`, `Kept` and `Excluded` appear only when their count is not zero, or while they are selected.
 - `Duplicates` lists the playlist's duplicates. It shows in every playlist scope, also at 0, and never in All tracks,
   which has none.
-- All = Downloaded + Waiting + Failed + Removed + Kept.
+- All = Downloaded + Waiting + Failed + Removed + Kept + Excluded.
 - Needs review is a subset of Downloaded and Waiting: a row that needs review also counts under its track's status. So
   is Duplicates of All: a duplicate also counts under its track's status.
 
@@ -496,9 +507,16 @@ own actions, such as selecting a playlist, show their rows at once.
 - **Header**: cover art (square, 144 px), **title**, artists, `Album (2021)`. The cover comes from the file;
   tracks without a file show a placeholder.
 - **Status**: the status icon and word, plus one line explaining it.
-  - Failed tracks add a red reason line, and most add a box with the last two lines of output (Consolas). There are
-    three reasons: `Couldn't download` (the box holds yt-dlp's error, or why tagging or placing the file failed), `No match on YouTube Music` (no box), or `Couldn't search YouTube
-    Music` (the box holds the error).
+  - Failed tracks add a red reason line. There are three reasons: `Couldn't download` (yt-dlp's error, or why tagging
+    or placing the file failed), `No match on YouTube Music` (nothing more), or `Couldn't search YouTube Music` (the
+    error).
+  - Under the reason, the error's first sentence, gray and wrapped, in the message font: of yt-dlp's last `ERROR:`
+    line when the output has one, without yt-dlp's `ERROR: [youtube] <id>:` prefix, as in `Sign in to confirm you’re
+    not a bot.` Runs of spaces and line breaks read as one space.
+  - When the error says more, a `Show more` link follows on its own line. It shows the whole error in place of the
+    sentence, wrapped, with a word too long for a line (such as a link) broken where it must, and becomes `Show less`.
+    Every track's card starts folded, and stays as it is while it shows the same track, as through an update's
+    refreshes.
   - Needs review tracks replace the explanation with an amber list of what the Matcher doubts, a line for each (see
     the track card below).
   - The **actions** that apply come right under that, so they stay above the fold:
@@ -511,6 +529,9 @@ own actions, such as selecting a playlist, show their rows at once.
     | Downloaded, Waiting | `Edit track…`                      |
     | Kept           | `Edit track…`, `Delete file…`           |
     | Removed        | `Keep`, `Delete file…`                  |
+    | Excluded       | `Include again`, `Choose match…`        |
+
+    Needs review and Failed, no match also offer `Exclude` after `Choose match…`, when the track has no file.
 
     Confirming a match goes through Choose match too: its current match is in the list. The Track menu keeps
     `Confirm match` as a shortcut.
@@ -534,10 +555,10 @@ them, for example `Keep 4 tracks` and `Delete 4 files…`.
 
 So far the track card shows a downloading track as Waiting, without its percentage. It shows the cover the file
 holds, the year, and the file's name with `Show in folder`. It shows the
-status with its explanation, a failure's reason and output, and the Audio rows of the YouTube Music id that a
+status with its explanation, a failure's reason and error, and the Audio rows of the YouTube Music id that a
 YouTube Music source, the Matcher or an override chose. The actions so far are `Choose match…`, for Needs review and
-for Failed, no match, `Retry` for Failed, after it, and `Keep` and `Delete file…` for Removed (`Delete file…` alone
-for Kept). The ISRC and `Edit track…` come with their features, and so do the selection card's bulk actions; until
+for Failed, no match, `Exclude` after it for those without a file, `Retry` for Failed, after them, `Include again`
+and `Choose match…` for Excluded, and `Keep` and `Delete file…` for Removed (`Delete file…` alone for Kept). The ISRC and `Edit track…` come with their features, and so do the selection card's bulk actions; until
 then the Track menu's Keep and Delete file act on every selected track they apply to.
 
 ```
@@ -921,8 +942,10 @@ Modal dialogs follow native behavior: the main window turns inactive, and nothin
     gray, or the YouTube Music logo and `YouTube Music id <id>`, followed by the title when the library has that id.
     The links it takes are in `arch.md` (YouTube Music links).
   - A link that names a YouTube Music id wins over the list's selection; selecting a row leaves the link as it is.
-  - The footer has, at the left, the check box `Open by itself when an update needs a choice`, and at the right `Next`
-    (only while other tracks wait, see below), `Use this match` (default) and `Cancel`. `Use this match` is enabled
+  - The footer has, at the left, the check box `Open by itself when an update needs a choice`, and at the right
+    `Exclude` (only for a track that can be excluded, see Vocabulary › Excluded), `Next` (only while other tracks wait,
+    see below), `Use this match` (default) and `Cancel`. `Exclude` excludes the track and closes the dialog; opened by
+    itself, it goes on to the next track, as `Use this match` does. `Use this match` is enabled
     once the link names a YouTube Music id or a row is selected. A double-click on a row is `Use this match`.
   - **Opening by itself.** While the check box is on, which it is at first, an update that leaves a track needing
     review, or finds no match for it, opens the dialog for that track. A search that failed doesn't: the next update

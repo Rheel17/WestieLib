@@ -21,8 +21,8 @@ void fill(HDC dc, const framework::Rect& rect, COLORREF color) {
 
 void paint_sync_bar(HDC dc, framework::Rect bar, const TrackCounts& counts) {
     fill(dc, bar, BarColor);
-    if (counts.total > 0) {
-        fill(dc, bar.take_left(bar.width() * counts.synced / counts.total), ProgressColor);
+    if (counts.downloadable() > 0) {
+        fill(dc, bar.take_left(bar.width() * counts.synced / counts.downloadable()), ProgressColor);
     }
 }
 

@@ -19,6 +19,7 @@ int main() {
     westie::tests::check_file_rules();
     westie::tests::check_unavailable();
     westie::tests::check_match_choices();
+    westie::tests::check_error_texts();
     std::cout << std::format("{} checks, {} failure(s)\n", westie::tests::checks_run(), westie::tests::checks_failed());
     return westie::tests::checks_failed() == 0 ? 0 : 1;
 }

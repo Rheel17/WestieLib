@@ -39,7 +39,7 @@ private:
 
     IconText title_;
     SectionTitle section_;
-    std::array<StatusRow, 5> rows_;
+    std::array<StatusRow, 6> rows_;
     framework::Label all_removed_;
     StatusCounts counts_;
     int line_height_ = 0;

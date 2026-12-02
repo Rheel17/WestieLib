@@ -194,7 +194,7 @@ $DownloadedLines = @($Downloads | ForEach-Object { "T INFO    Downloaded as `"$(
 function Get-DownloadedRows([int[]]$which) { @($which | ForEach-Object { "T | Info | $($Downloads[$_].Title) | Downloaded as `"$($Downloads[$_].File)`"" }) -join ' / ' }
 $DownloadError = 'ERROR: [youtube] trackDDDDD6: Requested format is not available'
 $DownloadErrorRow = "T | Error | Only Here | Couldn't download: $DownloadError"
-$TrackMenuItems = '&Confirm match, C&hoose match..., &Edit track... [Enter], -, &Retry, &Keep, &Delete file..., -, &Show in folder, Show in &log, Open on &YouTube Music, Open on S&potify'
+$TrackMenuItems = '&Confirm match, C&hoose match..., &Edit track... [Enter], -, &Retry, E&xclude, &Include again, &Keep, &Delete file..., -, &Show in folder, Show in &log, Open on &YouTube Music, Open on S&potify'
 
 # With Late Night Swing selected in its Spotify playlist and the log at Info in the All scope, its line selected. The
 # row's context menu is the Track menu, from the keyboard at the row's bottom-left corner; its L is Show in log. A
@@ -209,7 +209,7 @@ function Check-RowAndLineMenus($app) {
 	# LVM_GETITEMRECT with LVIR_BOUNDS
 	$row = [W]::SendForRect($table, 0x100E, [IntPtr]0)
 	$list = [W]::RectIn($table, [IntPtr]::Zero)
-	Check 'Track row, Shift+F10: the Track menu' (Get-PopupItems $popup) "$TrackMenuItems | grayed: &Confirm match, &Edit track... [Enter], &Retry, &Keep, &Delete file..."
+	Check 'Track row, Shift+F10: the Track menu' (Get-PopupItems $popup) "$TrackMenuItems | grayed: &Confirm match, &Edit track... [Enter], &Retry, E&xclude, &Include again, &Keep, &Delete file..."
 	Check '  at the row''s bottom-left corner' "$($r.Left),$($r.Top)" "$($list.Left + [math]::Max(0, $row.Left)),$($list.Top + $row.Bottom)"
 	# L is Show in log's access key
 	[void][W]::PostMessageW($hwnd, 0x100, [IntPtr]0x4C, [IntPtr]1)
@@ -752,7 +752,7 @@ $y = [int]((Get-ClientHeight $confidence) / 2)
 Check '  confidence bar: filled, empty end, gap' ([W]::PixelsIn($h, $confidence, @(0, $y, ((S 110) - 1), $y, ((S 110) + 1), $y)) -join ' ') '06b025 e6e6e6 ffffff'
 Select-TrackRow $h 2
 Check 'A live version: lengths 33 s apart, 61% needs review' (Wait-TrackCard $h 'spotify:spCrazy0000000000000002') ("Track card:  / Crazy / Gnarls Barkley / St. Elsewhere / " +
-	"Status / Needs review / $LowConfidence / $ChooseMatch / Source / Source / Spotify / Playlists / Her playlist / " +
+	"Status / Needs review / $LowConfidence / $ChooseMatch / Exclude / Source / Source / Spotify / Playlists / Her playlist / " +
 	"Key / spotify:spCrazy0000000000000002 / Audio / Matched / Crazy (Live at Coachella 2006) / Artists / Gnarls Barkley / Length / 3:31 (Spotify 2:58) / " +
 	"ID / liveCrazy01 / Chosen by / Matcher / Confidence / 61% / File / Not downloaded yet.")
 if ($Screenshot) { Save-Screenshot $h ("$($Screenshot -replace '\.png$', '')-live.png") }
@@ -768,7 +768,7 @@ if ($Screenshot) { Save-Screenshot $h ("$($Screenshot -replace '\.png$', '')-mer
 Check '  no duplicate in All tracks: its Status tooltip' (Get-StatusTip $h 3) 'Waiting'
 Select-TrackRow $h 4
 Check 'No match: the reason, no output' (Wait-TrackCard $h 'spotify:spNoResults00000000004') ("Track card:  / No Results / The Late Hours / Sway / " +
-	"Status / Failed / No match found. / No match on YouTube Music / $ChooseMatch / Retry / Source / Source / Spotify / Playlists / Her playlist / " +
+	"Status / Failed / No match found. / No match on YouTube Music / $ChooseMatch / Exclude / Retry / Source / Source / Spotify / Playlists / Her playlist / " +
 	"Key / spotify:spNoResults00000000004 / Audio / ID / No match found / File / Not downloaded yet.")
 if ($Screenshot) { Save-Screenshot $h ("$($Screenshot -replace '\.png$', '')-nomatch.png") }
 $card = Get-InspectorCard $h
@@ -776,7 +776,8 @@ $labels = @(Get-DirectChildren $card 'WestieLib.Label' | Where-Object { [W]::IsW
 $explanation = [W]::RectIn(($labels | Where-Object { [W]::TextOf($_) -eq 'No match found.' })[0], $card)
 $reasonLabel = ($labels | Where-Object { [W]::TextOf($_) -eq 'No match on YouTube Music' })[0]
 $reason = [W]::RectIn($reasonLabel, $card)
-Check '  reason 8 under the explanation, no box' "$($reason.Top - $explanation.Bottom) $([W]::IsWindowVisible(([W]::Children($card, 'WestieLib.OutputBox'))[0]))" (
+$errorShown = @([W]::Children($card, 'WestieLib.LinkLabel') | Where-Object { [W]::IsWindowVisible($_) -and [W]::TextOf($_) -like 'Show *' }).Count -gt 0
+Check '  reason 8 under the explanation, no error, no Show more' "$($reason.Top - $explanation.Bottom) $errorShown" (
 	"$(S 8) False")
 $noId = ($labels | Where-Object { [W]::TextOf($_) -eq 'No match found' })[0]
 Check '  reason and ID in red' "$([W]::RedInk($h, $reasonLabel)) $([W]::RedInk($h, $noId))" 'True True'
@@ -816,6 +817,28 @@ for ($i = 0; $i -lt 50 -and -not (Get-SavedState).playlists.$SyncSpotifyKey; $i+
 $saved = Get-SavedState
 Check 'Saved again: sources and tracks unchanged' "$(($saved.sources | ConvertTo-Json -Compress -Depth 5) -eq ($seeded.sources | ConvertTo-Json -Compress -Depth 5)) $(
 	($saved.tracks | ConvertTo-Json -Compress -Depth 5) -eq ($seeded.tracks | ConvertTo-Json -Compress -Depth 5))" 'True True'
+
+# No Results excluded: its card, the Excluded tab, state.json; Include again makes it Waiting
+$NoResults = 'spotify:spNoResults00000000004'
+Click-AllTracks $h
+Select-TrackRow $h 4
+[void](Wait-TrackCard $h $NoResults)
+Send-Command $h 'E&xclude'
+for ($i = 0; $i -lt 50 -and (Get-CardTexts $h) -notlike '* / Excluded / *'; $i++) { Start-Sleep -Milliseconds 100 }
+Check 'Exclude: its card' (Get-CardTexts $h) ("Track card:  / No Results / The Late Hours / Sway / " +
+	"Status / Excluded / Updates don't search for it or download it. / Include again / $ChooseMatch / Source / Source / Spotify / Playlists / Her playlist / " +
+	"Key / $NoResults / Audio / ID / Not chosen yet / File / Not downloaded yet.")
+Check '  the Excluded tab | saved' "$(Get-TrackSummary $h) | $((Get-SavedState).tracks.$NoResults.status)" (
+	'All 6 | Downloaded 0 | Waiting 4 | Needs review 1 | Failed 1 | Excluded 1 | Showing 6 of 6 | excluded')
+Update-MenuStates $h
+$grayed = [W]::ItemsWithState([W]::GetMenu($h), 0x1)
+Check '  Track menu: Exclude grayed, Include again not' "$($grayed -like '*E&xclude*') $($grayed -like '*&Include again*')" 'True False'
+Send-Command $h '&Include again'
+for ($i = 0; $i -lt 50 -and (Get-CardTexts $h) -notlike '* / Waiting / *'; $i++) { Start-Sleep -Milliseconds 100 }
+$included = (Get-SavedState).tracks.$NoResults
+Check 'Include again: Waiting, saved without its failure | no Excluded tab' (
+	"$((Get-CardTexts $h) -like '* / Status / Waiting / Downloads on the next update. / Source / *') $($included.status) [$($included.failure)] | $(Get-TrackSummary $h)") (
+	'True pending [] | All 6 | Downloaded 0 | Waiting 5 | Needs review 1 | Failed 1 | Showing 6 of 6')
 Stop-App $app
 
 "--- Run 6: matching"
@@ -1075,7 +1098,7 @@ Check '  Confirm match grayed with nothing selected' ([W]::ItemsWithState([W]::G
 
 Select-TrackRow $h 0
 Check 'Tell Me: its doubt and Choose match' (Wait-TrackCard $h 'spotify:spReviewAlone000000001') ("Track card:  / Tell Me / Rae / Tell / " +
-	"Status / Needs review / $Bullet 0:25 longer / $ChooseMatch / Source / Source / Spotify / " +
+	"Status / Needs review / $Bullet 0:25 longer / $ChooseMatch / Exclude / Source / Source / Spotify / " +
 	"Playlists / Reviews / Key / spotify:spReviewAlone000000001 / Audio / Matched / Tell Me / Artists / Rae / Length / 3:45 (Spotify 3:20) / " +
 	"ID / reviewVid01 / Chosen by / Matcher / Confidence / 75% / File / Not downloaded yet.")
 if ($Screenshot) { Save-Screenshot $h ("$($Screenshot -replace '\.png$', '')-review.png") }
@@ -1098,7 +1121,7 @@ Check '  its card: Waiting, no button' ((Wait-TrackCard $h 'spotify:spReviewAlon
 
 Select-TrackRow $h 1
 Check 'Apart Song: a line for each doubt' (Wait-TrackCard $h 'spotify:spReviewApart000000002') ("Track card:  / Apart Song / Rae / Apart / " +
-	"Status / Needs review / $Bullet Title differs slightly`n$Bullet 0:25 longer / $ChooseMatch / " +
+	"Status / Needs review / $Bullet Title differs slightly`n$Bullet 0:25 longer / $ChooseMatch / Exclude / " +
 	"Source / Source / Spotify / Playlists / Reviews / Key / spotify:spReviewApart000000002 / Audio / Matched / Apart Song Extended / " +
 	"Artists / Rae / Length / 3:45 (Spotify 3:20) / ID / apartVid001 / Chosen by / Matcher / Confidence / 65% / File / Not downloaded yet.")
 Send-Command $h '&Confirm match'

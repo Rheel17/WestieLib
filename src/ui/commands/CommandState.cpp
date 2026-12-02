@@ -17,6 +17,8 @@ bool CommandState::enabled(CommandId command) const {
     case CommandId::ChooseMatch:            return matched_entry_selected;
     // During an update too: the tracks join its queues
     case CommandId::Retry:                  return failed_selected;
+    case CommandId::Exclude:                return excludable_selected;
+    case CommandId::IncludeAgain:           return excluded_selected;
     case CommandId::ShowInFolder:           return file_selected;
     case CommandId::Keep:                   return removed_selected;
     case CommandId::DeleteFiles:            return deletable_selected;

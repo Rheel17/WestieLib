@@ -77,7 +77,10 @@ Check '  tracks: file and id, a failure, a review left waiting' (Get-SavedDownlo
 	'badTRACK002 failed []  / trackGOOD01 downloaded [Band - Good One.opus] trackGOOD01 / trackSLASH5 downloaded [Who - A_B_ Test_.opus] trackSLASH5 / ' +
 	'trackTWIN03 downloaded [Pair - Twin.opus] trackTWIN03 / trackTWIN04 downloaded [Pair - Twin (2).opus] trackTWIN04')
 $failure = (Get-SavedState).tracks.'ytm:badTRACK002'
-$BotError = "ERROR: [youtube] badTRACK002: Sign in to confirm you$([char]0x2019)re not a bot"
+$BotSentence = "Sign in to confirm you$([char]0x2019)re not a bot."
+$BotRest = 'This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. ' +
+	'See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies.'
+$BotError = "ERROR: [youtube] badTRACK002: $BotSentence $BotRest"
 Check '  the failure: yt-dlp''s error line, read from Windows-1252' "$($failure.failure) [$($failure.error)]" "download [$BotError]"
 Check '  the library: the files, nothing else' (Get-LibraryFiles) 'Ann - Spot On.opus / Band - Good One.opus / Pair - Twin (2).opus / Pair - Twin.opus / Who - A_B_ Test_.opus'
 Check '  the work folder emptied' @(Get-ChildItem (Join-Path $DataDir 'work') -ErrorAction SilentlyContinue).Count 0
@@ -96,6 +99,22 @@ $run = @(Get-Content $FakeYtDlpRuns -Encoding UTF8 | Where-Object { $_ -like '*v
 Check '  yt-dlp: Opus, deno from the tools folder' "$($run -match '\|--audio-format\|opus\|') $($run.Contains("|--js-runtimes|deno:$ToolsDir\deno.exe|"))" 'True True'
 $log = Get-LogText
 Check '  log: a download, a failure' "$($log -match 'INFO    Downloaded as "Band - Good One\.opus" \[Good One; track ytm:trackGOOD01\]') $($log.Contains("ERROR   Couldn't download: $BotError"))" 'True True'
+
+# The card shows the error's first sentence without yt-dlp's prefix; Show more shows all of it, its double spaces single
+$gone = [array]::IndexOf(@((Get-TrackRows $h) -split ' / ' | ForEach-Object { ($_ -split ' \| ')[1] }), 'Gone Song')
+Select-TrackRow $h $gone
+$card = Wait-TrackCard $h 'ytm:badTRACK002'
+Check 'Gone Song, the bot check: its first sentence and Show more' ($card -replace '^.* / Status / ', 'Status / ' -replace ' / Source / .*$', '') (
+	"Status / Failed / Retried on the next update. / Couldn't download / $BotSentence / Show more / Retry")
+$more = @([W]::Children((Get-InspectorCard $h), 'WestieLib.LinkLabel') | Where-Object { [W]::TextOf($_) -eq 'Show more' })[0]
+Send-Click $more (S 10) (S 8)
+for ($i = 0; $i -lt 20 -and (Get-CardTexts $h) -notlike '* / Show less / *'; $i++) { Start-Sleep -Milliseconds 100 }
+Check '  Show more: the whole error, Show less' ((Get-CardTexts $h) -replace '^.* / Couldn''t download / ', '' -replace ' / Retry / .*$', '') (
+	"$BotSentence $($BotRest -replace '  ', ' ') / Show less")
+if ($Screenshot) { Save-Screenshot $h ("$($Screenshot -replace '\.png$', '')-error.png") }
+Send-Click $more (S 10) (S 8)
+for ($i = 0; $i -lt 20 -and (Get-CardTexts $h) -notlike '* / Show more / *'; $i++) { Start-Sleep -Milliseconds 100 }
+Check '  Show less: the sentence again' ((Get-CardTexts $h) -like "* / Couldn't download / $BotSentence / Show more / Retry / *") 'True'
 
 $downloads = @(Get-DownloadRuns).Count
 Invoke-UpdateAll $h
@@ -155,7 +174,7 @@ $card = Wait-TrackCard $h 'ytm:trackRETRY7'
 Update-MenuStates $h
 $grayed = [W]::ItemsWithState([W]::GetMenu($h), 0x1)
 Check 'Again selected: Retry on its card | in the menu | Show in folder grayed' (
-	"$($card -like '* / Couldn''t download / ERROR: * / Retry / Source / *') | $($grayed -notlike '*&Retry*') | $($grayed -like '*&Show in folder*')") 'True | True | True'
+	"$($card -like '* / Couldn''t download / Requested format is not available / Retry / Source / *') | $($grayed -notlike '*&Retry*') | $($grayed -like '*&Show in folder*')") 'True | True | True'
 Remove-Item (Join-Path $ToolsDir 'fail-ids.txt')
 $downloads = @(Get-DownloadRuns).Count
 Send-Command $h '&Retry'

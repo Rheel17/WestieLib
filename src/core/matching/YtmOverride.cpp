@@ -44,7 +44,9 @@ std::optional<std::string> set_ytm_override(Library& library, Log& log, const st
         Track& track = state.tracks.at(key);
         track.ytm_override = ytm_id;
         // A file of another id downloads again, and replaces the old one once it's in
-        if (track.status == TrackStatus::Pending || track.status == TrackStatus::Downloaded || track.status == TrackStatus::Failed) {
+        // Choosing a match for an excluded track includes it again
+        if (track.status == TrackStatus::Pending || track.status == TrackStatus::Downloaded || track.status == TrackStatus::Failed ||
+            track.status == TrackStatus::Excluded) {
             track.status = !track.file.empty() && track.ytm_id == ytm_id ? TrackStatus::Downloaded : TrackStatus::Pending;
         }
         track.failure = TrackFailure::None;

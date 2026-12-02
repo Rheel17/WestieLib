@@ -66,6 +66,7 @@ constexpr std::array StatusIcons = {
     StatusIconSpec{StatusTab::Failed, IDI_FAILED},
     StatusIconSpec{StatusTab::Removed, IDI_REMOVED},
     StatusIconSpec{StatusTab::Kept, IDI_KEPT},
+    StatusIconSpec{StatusTab::Excluded, IDI_EXCLUDED},
     StatusIconSpec{std::nullopt, IDI_DUPLICATE},
 };
 

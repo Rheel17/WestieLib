@@ -26,16 +26,17 @@ constexpr int ArtistsGapDips = 1;
 constexpr int StatusGapDips = 7;
 constexpr int ExplanationGapDips = 3;
 constexpr int ReasonGapDips = 8;
-constexpr int OutputGapDips = 4;
+constexpr int ErrorGapDips = 2;
 constexpr int FileGapDips = 7;
 constexpr int ShowInFolderGapDips = 8;
 constexpr IconTextStyle StatusStyle{.gap_dips = 6, .line_dips = 16};
 
 }
 
-TrackCard::TrackCard(HWND parent, InspectorEvents events) :
+TrackCard::TrackCard(HWND parent, InspectorEvents events, std::function<void()> on_height_change) :
         Panel(parent, L"Track card"),
         events_(std::move(events)),
+        on_height_change_(std::move(on_height_change)),
         cover_(hwnd()),
         title_(hwnd(), L"", {.wrap = true}),
         artists_(hwnd(), L"", {.wrap = true}),
@@ -45,8 +46,11 @@ TrackCard::TrackCard(HWND parent, InspectorEvents events) :
         explanation_(hwnd(), L"", {.color = framework::TextColor::Gray, .wrap = true}),
         doubts_(hwnd(), L"", {.color = framework::TextColor::Warning, .wrap = true}),
         reason_(hwnd(), L"", {.color = framework::TextColor::Error}),
-        output_(hwnd()),
+        error_(hwnd(), L"", {.color = framework::TextColor::Gray, .wrap = true, .break_words = true}),
+        more_(hwnd(), [this](std::size_t) { toggle_error(); }),
         choose_(hwnd(), {.text = L"Choose match…", .command = std::to_underlying(CommandId::ChooseMatch)}),
+        exclude_(hwnd(), {.text = L"Exclude", .command = std::to_underlying(CommandId::Exclude)}),
+        include_(hwnd(), {.text = L"Include again", .command = std::to_underlying(CommandId::IncludeAgain)}),
         retry_(hwnd(), {.text = L"Retry", .command = std::to_underlying(CommandId::Retry)}),
         keep_(hwnd(), {.text = L"Keep", .command = std::to_underlying(CommandId::Keep)}),
         delete_(hwnd(), {.text = L"Delete file…", .command = std::to_underlying(CommandId::DeleteFiles)}),
@@ -84,8 +88,9 @@ void TrackCard::apply_dpi(framework::Dpi dpi, const framework::FontSet& fonts) {
          }) {
         label->set_font(fonts.regular().handle());
     }
-    output_.set_font(fonts.code().handle());
-    for (framework::Button* button : {&choose_, &retry_, &keep_, &delete_, &show_in_folder_}) {
+    error_.set_font(fonts.regular().handle());
+    more_.set_font(fonts.regular().handle());
+    for (framework::Button* button : {&choose_, &exclude_, &include_, &retry_, &keep_, &delete_, &show_in_folder_}) {
         button->apply_dpi(dpi, fonts.regular());
     }
     audio_.apply_dpi(fonts);
@@ -115,7 +120,12 @@ void TrackCard::set_contents(const TrackDetails& track) {
     }
     doubts_.set_text(doubt_list(track.match));
     reason_.set_text(failure_reason(track.failure));
-    output_.set_text(track.error);
+    // Another track's card starts folded; the same track's stays as it was through refreshes
+    if (track.row.key != track_.row.key) {
+        error_open_ = false;
+    }
+    error_text_ = error_text(track.error);
+    show_error();
 
     bool several = track.sources.size() > 1;
     source_section_.set_text(several ? L"Sources" : L"Source");
@@ -164,10 +174,15 @@ int TrackCard::arrange(int width, framework::DeferredPositions* positions) const
         layout.hide(reason_.hwnd());
     }
     // The searched queries say nothing that helps choose a match
-    if (track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch) {
-        layout.block(output_.hwnd(), dpi.scale(OutputGapDips), output_.height_for(width));
+    if (track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch && !error_text_.first_sentence.empty()) {
+        layout.block(error_.hwnd(), dpi.scale(ErrorGapDips), error_.height_for(width));
     } else {
-        layout.hide(output_.hwnd());
+        layout.hide(error_.hwnd());
+    }
+    if (track_.failure != core::TrackFailure::None && track_.failure != core::TrackFailure::NoMatch && !error_text_.rest.empty()) {
+        layout.block(more_.hwnd(), dpi.scale(ErrorGapDips), line_height_);
+    } else {
+        layout.hide(more_.hwnd());
     }
     arrange_actions(layout);
 
@@ -199,10 +214,15 @@ int TrackCard::arrange(int width, framework::DeferredPositions* positions) const
 // Such a track's entries are all ones the Matcher matches, so Choose match applies whenever the button shows, and the buttons are
 // never disabled: a themed button fades in from the state it was last drawn in
 void TrackCard::arrange_actions(CardLayout& layout) const {
-    if (track_.row.status == StatusTab::NeedsReview) {
+    // Only a track without a file can be excluded
+    if (track_.row.status == StatusTab::NeedsReview && track_.file.empty()) {
+        show_actions(layout, {&choose_, &exclude_});
+    } else if (track_.row.status == StatusTab::NeedsReview) {
         show_actions(layout, {&choose_});
     } else if (track_.failure == core::TrackFailure::NoMatch) {
-        show_actions(layout, {&choose_, &retry_});
+        show_actions(layout, {&choose_, &exclude_, &retry_});
+    } else if (track_.row.counts_as == StatusTab::Excluded) {
+        show_actions(layout, {&include_, &choose_});
     } else if (track_.failure != core::TrackFailure::None) {
         show_actions(layout, {&retry_});
     } else if (track_.row.counts_as == StatusTab::Removed) {
@@ -214,11 +234,23 @@ void TrackCard::arrange_actions(CardLayout& layout) const {
     }
 }
 
+void TrackCard::show_error() {
+    bool open = error_open_ && !error_text_.rest.empty();
+    error_.set_text(open ? error_text_.first_sentence + L" " + error_text_.rest : error_text_.first_sentence);
+    more_.set_links({open ? L"Show less" : L"Show more"});
+}
+
+void TrackCard::toggle_error() {
+    error_open_ = !error_open_;
+    show_error();
+    on_height_change_();
+}
+
 void TrackCard::show_actions(CardLayout& layout, std::initializer_list<const framework::Button*> shown) const {
     if (shown.size() > 0) {
         layout.buttons(shown);
     }
-    for (const framework::Button* button : {&choose_, &retry_, &keep_, &delete_}) {
+    for (const framework::Button* button : {&choose_, &exclude_, &include_, &retry_, &keep_, &delete_}) {
         if (!std::ranges::contains(shown, button)) {
             layout.hide(button->hwnd());
         }

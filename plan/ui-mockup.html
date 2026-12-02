@@ -223,7 +223,9 @@ body { background: var(--page); color: var(--page-text); font: 14px/1.5 var(--ui
 .expl { color: var(--gray); margin-top: 3px; }
 .doubts { margin-top: 3px; color: var(--amber); }
 .errhd { margin-top: 8px; color: var(--red); }
-.errbox { margin-top: 4px; padding: 4px 6px; border: 1px solid #c5c5c5; background: #fff; font: 11px/15px Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #222; }
+/* The error's first sentence under the reason, and Show more under it, which shows the whole error in its place */
+.errtext { margin-top: 2px; color: var(--gray); overflow-wrap: anywhere; }
+.errmore { display: inline-block; margin-top: 2px; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .sec .acts { margin-top: 10px; }
 .mh { font-size: 15px; line-height: 20px; font-weight: 600; margin-bottom: 8px; }
@@ -306,6 +308,7 @@ const I = {
 	warn: SVG('<path d="M8 1.5l7 12.8H1z" fill="#f7b500" stroke="#c48a00" stroke-width=".8" stroke-linejoin="round"/><path d="M8 5.8v4.2" stroke="#1f1f1f" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12.2" r=".95" fill="#1f1f1f"/>'),
 	removed: SVG('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#ca5010" stroke-width="1.6"/><path d="M3.9 12.1l8.2-8.2" stroke="#ca5010" stroke-width="1.6"/>'),
 	kept: SVG('<path d="M5.5 1.8h5l-.7 4.2 2.7 2.6v1.2h-9V8.6l2.7-2.6z" fill="#767676"/><path d="M8 9.6v4.8" stroke="#767676" stroke-width="1.5" stroke-linecap="round"/>'),
+	excluded: SVG('<circle cx="8" cy="8" r="7" fill="#8a8a8a"/><path d="M4.6 8h6.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'),
 	duplicate: SVG('<rect x="1.8" y="1.8" width="8.4" height="8.4" rx=".5" fill="#fff" stroke="#767676" stroke-width="1.4"/><rect x="5.8" y="5.8" width="8.4" height="8.4" rx=".5" fill="#fff" stroke="#767676" stroke-width="1.4"/>'),
 	duplicatesynced: SVG('<rect x="1.8" y="1.8" width="8.4" height="8.4" rx=".5" fill="#fff" stroke="#13a10e" stroke-width="1.4"/><rect x="5.8" y="5.8" width="8.4" height="8.4" rx=".5" fill="#fff" stroke="#13a10e" stroke-width="1.4"/>'),
 	toolwait: SVG('<path d="M4.4 2h7.2M4.4 14h7.2" stroke="#6d6d6d" stroke-width="1.4" stroke-linecap="round"/><path d="M5.3 2.2v1.5c0 1.7 1.2 2.8 2.7 4.3 1.5-1.5 2.7-2.6 2.7-4.3V2.2M5.3 13.8v-1.5c0-1.7 1.2-2.8 2.7-4.3 1.5 1.5 2.7 2.6 2.7 4.3v1.5" fill="none" stroke="#6d6d6d" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.5 13.2h3L8 11.3z" fill="#8a8a8a"/>'),
@@ -535,7 +538,7 @@ function buildBase() {
 			Object.assign(t, { noMatch: true, ytmId: null, mt: null, conf: null, errTitle: 'No match on YouTube Music',
 				error: `Searched "The Late Hours Sway With Me (WCS Edit)": no usable results\nSearched "The Late Hours Sway With Me": no usable results` });
 		} else if (t.status === 'failed') {
-			Object.assign(t, { errTitle: 'yt-dlp exited with code 1', error: errorLines(t.ytmId) });
+			Object.assign(t, { errTitle: 'Couldn’t download', error: errorLines(t.ytmId) });
 		}
 		tracks.set(t.key, t);
 		for (const ch of mem) if (MEM[ch]) pl[MEM[ch]].keys.push(t.key);
@@ -544,7 +547,17 @@ function buildBase() {
 }
 
 function errorLines(id) {
-	return `[youtube] Extracting URL: https://music.youtube.com/watch?v=${id}\n[youtube] ${id}: Downloading webpage\nERROR: [youtube] ${id}: Sign in to confirm your age. This video may be inappropriate for some users.`;
+	return `[youtube] Extracting URL: https://music.youtube.com/watch?v=${id}\nERROR: [youtube] ${id}: Sign in to confirm you’re not a bot. This helps protect our community. ` +
+		'Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies.';
+}
+
+// The error as the track card shows it: its last ERROR line without yt-dlp's prefix, its first sentence, and the rest
+function errorText(error) {
+	const lines = error.split('\n');
+	let text = [...lines].reverse().find(line => line.startsWith('ERROR:')) ?? error;
+	text = text.replace(/\s+/g, ' ').trim().replace(/^ERROR:\s*\[[^\]]*\]\s*[^\s:]+:\s+/, '').replace(/^ERROR:\s*/, '');
+	const end = text.indexOf('. ');
+	return end < 0 ? { first: text, rest: '' } : { first: text.slice(0, end + 1), rest: text.slice(end + 2) };
 }
 
 const find = (s, title) => [...s.tracks.values()].find(t => t.title === title);
@@ -728,7 +741,7 @@ function mainPanel(s, cfg) {
 }
 
 // The row context menu: the Track menu's items, opened by a right-click on the selected row. & marks the access key.
-const TRACK_MENU = [['&Confirm match'], ['C&hoose match…'], ['&Edit track…', 'Enter'], null, ['&Retry'], ['&Keep'], ['&Delete file…'], null,
+const TRACK_MENU = [['&Confirm match'], ['C&hoose match…'], ['&Edit track…', 'Enter'], null, ['&Retry'], ['E&xclude'], ['&Include again'], ['&Keep'], ['&Delete file…'], null,
 	['&Show in folder'], ['Show in &log'], ['Open on &YouTube Music'], ['Open on S&potify']];
 function rowMenu(rows, cfg) {
 	if (!cfg.menu) return '';
@@ -811,12 +824,16 @@ function trackInspector(s, t, cfg) {
 	let st = `<div class="stl">${ic(icon, icon === 'syncing' ? 'spin' : '')}${word}</div>${expl ? `<div class="expl">${expl}</div>` : ''}`;
 	if (review) st += `<div class="doubts">${doubtLines(t).map(line => `<div>• ${line}</div>`).join('')}</div>`;
 	if (t.errTitle) st += `<div class="errhd">${t.errTitle}</div>`;
-	if (t.error && !t.noMatch) st += `<div class="errbox">${esc(t.error.split('\n').slice(-2).join('\n'))}</div>`;
+	if (t.error && !t.noMatch) {
+		const { first, rest } = errorText(t.error);
+		st += `<div class="errtext">${esc(first)}</div>${rest ? '<span class="link errmore">Show more</span>' : ''}`;
+	}
 
 	// Actions sit right under the state they act on.
 	const acts = [];
-	if (review) acts.push(btn('Confirm match'), btn('Choose match…'));
-	if (t.noMatch) acts.push(btn('Choose match…'), btn('Retry'));
+	// Only a track without a file can be excluded
+	if (review) acts.push(btn('Confirm match'), btn('Choose match…'), ...(t.file ? [] : [btn('Exclude')]));
+	if (t.noMatch) acts.push(btn('Choose match…'), btn('Exclude'), btn('Retry'));
 	else if (t.status === 'failed') acts.push(btn('Retry'));
 	if (t.status === 'orphaned') acts.push(btn('Keep'), btn('Delete file…'));
 	if (!t.noMatch && t.status !== 'orphaned' && t.status !== 'downloading') acts.push(btn('Edit track…'));
@@ -1052,7 +1069,7 @@ function chooseMatchDialog(t, found, next) {
 			<div class="lbl" style="margin-top:12px">Or paste a YouTube or YouTube Music link:</div>
 			${link}
 		</div>
-		<div class="df"><span class="chk" style="margin-right:auto"><i>${CHECK}</i>Open by itself when an update needs a choice</span>${next ? btn('Next') : ''}${btn('Use this match', 'def')}${btn('Cancel')}</div><span class="grip">${ic('grip')}</span></div>`;
+		<div class="df"><span class="chk" style="margin-right:auto"><i>${CHECK}</i>Open by itself when an update needs a choice</span>${t.file ? '' : btn('Exclude')}${next ? btn('Next') : ''}${btn('Use this match', 'def')}${btn('Cancel')}</div><span class="grip">${ic('grip')}</span></div>`;
 }
 
 function editTrackDialog(t) {
@@ -1148,7 +1165,7 @@ const SCREENS = [
 	{
 		id: 'review', title: 'Needs review', state: base,
 		cfg: { scope: 'all', tab: 'review', sort: 'title', sel: ['Feeling Good'],
-			menu: { row: 'Feeling Good', hot: 'Choose match…', off: ['Edit track…', 'Retry', 'Keep', 'Delete file…'] } },
+			menu: { row: 'Feeling Good', hot: 'Choose match…', off: ['Edit track…', 'Retry', 'Exclude', 'Include again', 'Keep', 'Delete file…'] } },
 		cap: 'The Needs review tab lists the matches the Matcher wasn’t sure of. One is selected, and the inspector offers Confirm match, Choose match… and Edit track…. Its row was right-clicked.',
 		notes: [
 			'Needs review is a subset of Downloaded and Waiting. The Matcher wasn’t sure it picked the right result, so the match doesn’t merge into another track until it is confirmed.',
@@ -1186,6 +1203,7 @@ const SCREENS = [
 		cfg: { scope: 'all', tab: 'failed', sort: 'title', sel: ['Sway With Me (WCS Edit)'], inactive: true, dialog: 'nomatch' },
 		cap: 'This is the same dialog, for a track the Matcher couldn’t match at all. DJ edits are often not on YouTube Music. Here it opened by itself during an update, and another track waits.',
 		notes: [
+			'Exclude is for a track that isn’t on YouTube Music, as DJ edits often aren’t: updates stop searching for it, and it moves to the Excluded tab, where Include again brings it back. The inspector and the Track menu offer it too.',
 			'While its check box is on, an update opens the dialog by itself for each track it leaves to review or can’t match. Tracks found meanwhile wait their turn; Next leaves this one as it is and opens the next, and Use this match goes on to the next too. Cancel ends it for now.',
 			'A track with no usable result fails with the reason <i>No match on YouTube Music</i>. Its inspector offers Choose match… first.',
 			'The empty list says what to try next. A ListView can show this text through its empty markup.',

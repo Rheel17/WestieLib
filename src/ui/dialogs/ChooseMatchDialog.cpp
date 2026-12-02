@@ -37,6 +37,7 @@ constexpr std::array Anchors = {
     framework::ControlAnchor{.id = IDC_PLAY_LINK, .horizontal = framework::Anchor::End, .vertical = framework::Anchor::End},
     framework::ControlAnchor{.id = IDC_CHOOSE_LINK_KIND, .horizontal = framework::Anchor::Stretch, .vertical = framework::Anchor::End},
     framework::ControlAnchor{.id = IDC_CHOOSE_OPEN_BY_ITSELF, .vertical = framework::Anchor::End},
+    framework::ControlAnchor{.id = IDC_CHOOSE_EXCLUDE, .horizontal = framework::Anchor::End, .vertical = framework::Anchor::End},
     framework::ControlAnchor{.id = IDC_CHOOSE_NEXT, .horizontal = framework::Anchor::End, .vertical = framework::Anchor::End},
     framework::ControlAnchor{.id = IDOK, .horizontal = framework::Anchor::End, .vertical = framework::Anchor::End},
     framework::ControlAnchor{.id = IDCANCEL, .horizontal = framework::Anchor::End, .vertical = framework::Anchor::End},
@@ -60,7 +61,8 @@ ChooseMatchDialog::ChooseMatchDialog(MatchChoice choice, core::CandidateSearch& 
         library_title_(std::move(library_title)),
         window_dips_(options.window_dips),
         open_by_itself_(options.open_by_itself),
-        next_(options.next) {}
+        next_(options.next),
+        exclude_(options.exclude) {}
 
 ChooseMatchOutcome ChooseMatchDialog::choose(HWND owner) {
     INT_PTR result = show_modal(owner);
@@ -68,7 +70,8 @@ ChooseMatchOutcome ChooseMatchDialog::choose(HWND owner) {
     if (result == IDOK && chosen_) {
         return {.end = ChooseMatchEnd::Chosen, .ytm_id = *chosen_, .open_by_itself = open_by_itself_};
     }
-    return {.end = result == IDC_CHOOSE_NEXT ? ChooseMatchEnd::Next : ChooseMatchEnd::Cancelled, .open_by_itself = open_by_itself_};
+    ChooseMatchEnd end = result == IDC_CHOOSE_EXCLUDE ? ChooseMatchEnd::Excluded : result == IDC_CHOOSE_NEXT ? ChooseMatchEnd::Next : ChooseMatchEnd::Cancelled;
+    return {.end = end, .open_by_itself = open_by_itself_};
 }
 
 void ChooseMatchDialog::show_next() {
@@ -132,6 +135,7 @@ void ChooseMatchDialog::on_init_dialog() {
     platform::win32::check(SetDlgItemTextW(hwnd(), IDC_CHOOSE_QUERY, choice_.query.c_str()), "SetDlgItemTextW");
     CheckDlgButton(hwnd(), IDC_CHOOSE_OPEN_BY_ITSELF, open_by_itself_ ? BST_CHECKED : BST_UNCHECKED);
     ShowWindow(GetDlgItem(hwnd(), IDC_CHOOSE_NEXT), next_ ? SW_SHOWNA : SW_HIDE);
+    ShowWindow(GetDlgItem(hwnd(), IDC_CHOOSE_EXCLUDE), exclude_ ? SW_SHOWNA : SW_HIDE);
     framework::add_edit_keys(platform::win32::check(GetDlgItem(hwnd(), IDC_CHOOSE_QUERY), "GetDlgItem"));
     framework::add_edit_keys(platform::win32::check(GetDlgItem(hwnd(), IDC_CHOOSE_LINK), "GetDlgItem"));
     list_.emplace(platform::win32::check(GetDlgItem(hwnd(), IDC_CHOOSE_LIST), "GetDlgItem"), [this](std::size_t row) {
@@ -161,6 +165,7 @@ void ChooseMatchDialog::on_command(WPARAM wparam) {
         return;
     case IDCANCEL:         end(IDCANCEL); return;
     case IDC_CHOOSE_NEXT:  end(IDC_CHOOSE_NEXT); return;
+    case IDC_CHOOSE_EXCLUDE: end(IDC_CHOOSE_EXCLUDE); return;
     case IDC_CHOOSE_OPEN_BY_ITSELF:
         open_by_itself_ = IsDlgButtonChecked(hwnd(), IDC_CHOOSE_OPEN_BY_ITSELF) == BST_CHECKED;
         return;

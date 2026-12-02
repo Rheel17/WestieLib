@@ -29,9 +29,11 @@ struct ChooseMatchOptions {
     bool open_by_itself = true;
     // Another track waits, so Next shows
     bool next = false;
+    // The track can be excluded, so Exclude shows
+    bool exclude = false;
 };
 
-enum class ChooseMatchEnd { Chosen, Next, Cancelled };
+enum class ChooseMatchEnd { Chosen, Excluded, Next, Cancelled };
 
 struct ChooseMatchOutcome {
     ChooseMatchEnd end = ChooseMatchEnd::Cancelled;
@@ -78,6 +80,7 @@ private:
     framework::Size window_dips_;
     bool open_by_itself_ = true;
     bool next_ = false;
+    bool exclude_ = false;
     std::optional<framework::DialogSizing> sizing_;
     std::optional<CandidateListView> list_;
     std::optional<PlayButton> source_play_;

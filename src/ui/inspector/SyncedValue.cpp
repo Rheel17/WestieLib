@@ -31,7 +31,7 @@ void SyncedValue::set_font(HFONT font) {
 
 void SyncedValue::set_counts(const TrackCounts& counts) {
     counts_ = counts;
-    text_ = std::format(L"{}/{}", counts.synced, counts.total);
+    text_ = std::format(L"{}/{}", counts.synced, counts.downloadable());
     platform::win32::check(SetWindowTextW(hwnd(), text_.c_str()), "SetWindowTextW");
     platform::win32::check(InvalidateRect(hwnd(), nullptr, FALSE), "InvalidateRect");
 }

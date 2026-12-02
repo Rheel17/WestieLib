@@ -104,6 +104,7 @@ add_executable(WestieLib WIN32
 	src/core/log/LogSubject.cpp
 	src/core/matching/CandidateSearch.cpp
 	src/core/matching/ConfirmMatch.cpp
+	src/core/matching/ExcludeTracks.cpp
 	src/core/matching/LibraryMatches.cpp
 	src/core/matching/MatchCandidates.cpp
 	src/core/matching/MatchQueries.cpp
@@ -245,11 +246,11 @@ add_executable(WestieLib WIN32
 	src/ui/inspector/ConfidenceValue.cpp
 	src/ui/inspector/CoverArt.cpp
 	src/ui/inspector/DoubtList.cpp
+	src/ui/inspector/ErrorText.cpp
 	src/ui/inspector/IconText.cpp
 	src/ui/inspector/InspectorPanel.cpp
 	src/ui/inspector/LengthValue.cpp
 	src/ui/inspector/LibraryCard.cpp
-	src/ui/inspector/OutputBox.cpp
 	src/ui/inspector/PlaylistCard.cpp
 	src/ui/inspector/SectionTitle.cpp
 	src/ui/inspector/SelectionCard.cpp
@@ -330,6 +331,7 @@ add_executable(WestieLibTests
 	tests/unit/Checks.cpp
 	tests/unit/JudgementChecks.cpp
 	tests/unit/DownloadQueueChecks.cpp
+	tests/unit/ErrorTextChecks.cpp
 	tests/unit/FileRuleChecks.cpp
 	tests/unit/LibraryChecks.cpp
 	tests/unit/LogChecks.cpp
@@ -352,6 +354,8 @@ add_executable(WestieLibTests
 	# The tracks Choose a match opens for by itself
 	src/ui/main/MatchChoices.cpp
 	src/ui/tracks/TrackReview.cpp
+	# The track card's error text
+	src/ui/inspector/ErrorText.cpp
 )
 target_include_directories(WestieLibTests PRIVATE src)
 target_compile_definitions(WestieLibTests PRIVATE ${WINDOWS_DEFINITIONS} ${LIBSTDCXX_DEFINITIONS})

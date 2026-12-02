@@ -18,6 +18,8 @@ struct LabelStyle {
     TextColor color = TextColor::Normal;
     LabelAlignment alignment = LabelAlignment::Left;
     bool wrap = false;
+    // A wrapped word too long for a line, such as a link, breaks where it must instead of running past the edge
+    bool break_words = false;
     TextEllipsis ellipsis = TextEllipsis::End;
     // The window color unless the label sits on something else
     std::optional<COLORREF> background{};

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 
 #include <windows.h>
@@ -16,9 +17,9 @@
 #include "ui/inspector/AudioRows.h"
 #include "ui/inspector/CardLayout.h"
 #include "ui/inspector/CoverArt.h"
+#include "ui/inspector/ErrorText.h"
 #include "ui/inspector/IconText.h"
 #include "ui/inspector/InspectorEvents.h"
-#include "ui/inspector/OutputBox.h"
 #include "ui/inspector/SectionTitle.h"
 #include "ui/inspector/SourceLink.h"
 #include "ui/inspector/TrackDetails.h"
@@ -27,7 +28,7 @@ namespace westie::ui {
 
 class TrackCard final : public framework::Panel {
 public:
-    TrackCard(HWND parent, InspectorEvents events);
+    TrackCard(HWND parent, InspectorEvents events, std::function<void()> on_height_change);
 
     int height_for(int width) const;
     void apply_dpi(framework::Dpi dpi, const framework::FontSet& fonts);
@@ -39,6 +40,8 @@ protected:
 private:
     int arrange(int width, framework::DeferredPositions* positions) const;
     void arrange_actions(CardLayout& layout) const;
+    void show_error();
+    void toggle_error();
     void show_actions(CardLayout& layout, std::initializer_list<const framework::Button*> shown) const;
     void layout();
     void on_command(WPARAM wparam) const;
@@ -47,6 +50,7 @@ private:
     void show_cover(const std::filesystem::path& file);
 
     InspectorEvents events_;
+    std::function<void()> on_height_change_;
     CoverArt cover_;
     framework::Label title_;
     framework::Label artists_;
@@ -56,8 +60,11 @@ private:
     framework::Label explanation_;
     framework::Label doubts_;
     framework::Label reason_;
-    OutputBox output_;
+    framework::Label error_;
+    framework::LinkLabel more_;
     framework::Button choose_;
+    framework::Button exclude_;
+    framework::Button include_;
     framework::Button retry_;
     framework::Button keep_;
     framework::Button delete_;
@@ -78,6 +85,8 @@ private:
     framework::Label file_name_;
     framework::Button show_in_folder_;
     TrackDetails track_;
+    ErrorText error_text_;
+    bool error_open_ = false;
     // Whether the cover of track_'s file shows, so the first one is read even without a file
     bool shown_cover_ = false;
     int line_height_ = 0;

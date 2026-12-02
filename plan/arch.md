@@ -249,6 +249,7 @@ picked the same YouTube Music id (`ccccccccccc`) that WCS lists, so the two sour
 | `failed`     | Last attempt failed; `failure` and `error` hold the reason; retried on the next sync or by `retry` |
 | `orphaned`   | None of its sources is in a playlist anymore; waiting for a keep/remove decision |
 | `kept`       | None of its sources is in a playlist anymore; kept by choice           |
+| `excluded`   | The user decided it isn't on YouTube Music; no run matches or downloads it. Only a track without a file that `failed` with `noMatch` or needs review can be excluded; `failure` and `error` stay |
 
 **YouTube Music id resolution.** A track's YouTube Music id is the first of:
 1. its `ytmOverride`;
@@ -1090,7 +1091,10 @@ downloads. Its changes to tracks go through `Library`, so files follow merges an
     track into the one that already has that id (`track_with_ytm_id`, `merge_tracks`), unless the match needs
     review. The run emits `TracksMerged`, or `TrackStatusChanged`.
 - `confirm_match` (`src/core/matching/ConfirmMatch`) serves `confirmMatch` on the UI thread: it sets `confirmed` and
-  merges the track as `apply_match` would have. `set_ytm_override` serves `setYtmOverride` there too. A match
+  merges the track as `apply_match` would have. `set_ytm_override` serves `setYtmOverride` there too; an override on
+  an `excluded` track includes it again. `exclude_tracks` and `include_tracks` (`src/core/matching/ExcludeTracks`)
+  serve `excludeTracks` and `includeTracks`, each logging a line per track at Info. A match that a run makes meanwhile
+  for a track that got excluded is dropped, as for an override. A match
   that a run makes meanwhile for a track that got an override is dropped (`apply_match` leaves such a track alone).
   - A failed match stores `failed` with `noMatch` or `search` and the error, and emits `TrackStatusChanged`.
   - A track that no longer needs a match by its turn (merged, or gone with its playlist) is skipped, with a
@@ -1157,6 +1161,8 @@ cancelled`.
 | `resolveRemovals({trackKey: keep/remove})` | Applies removal decisions                                    |
 | `setYtmOverride(sourceKey, ytmId)`       | Sets `ytmOverride` on the source's track, or on a track of its own (see Merging), and re-downloads it, or merges it into the track that already has that id |
 | `confirmMatch(trackKey)`                 | Sets `confirmed` on the match the track's id comes from, then merges the track into one that already has that id |
+| `excludeTracks(trackKeys)`               | Sets `excluded` on the tracks that can be excluded; the others are left as they are |
+| `includeTracks(trackKeys)`               | Sets `excluded` tracks back to `pending`, without their failure, so the next run matches them again (or they need review again) |
 | `searchCandidates(sourceKey, query?)`    | Lists candidates for a Spotify source, searching YouTube Music's songs; answers with `CandidateSearchResults` |
 | `editTrack(trackKey, edits, coverImage?)` | Stores `edits` and an optional custom cover. Re-tags the file, renames it when artists or title changed, emits `TrackUpdated` |
 | `setSettings(settings)`                  | Saves `settings.json`; applies to the next run                 |

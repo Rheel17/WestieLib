@@ -21,7 +21,7 @@ InspectorPanel::InspectorPanel(HWND parent, const InspectorEvents& events) :
         Panel(parent, L"Inspector", WS_VSCROLL),
         library_(hwnd(), events.on_command),
         playlist_(hwnd(), events.on_command),
-        track_(hwnd(), events),
+        track_(hwnd(), events, [this] { layout(); }),
         selection_(hwnd()) {}
 
 void InspectorPanel::apply_dpi(framework::Dpi dpi, const framework::FontSet& fonts) {

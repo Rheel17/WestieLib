@@ -39,6 +39,7 @@ $Glyphs = [ordered]@{
 	play = @{ Disabled = $true; Small = $true }
 	removed = @{}
 	kept = @{}
+	excluded = @{}
 	duplicate = @{}
 	duplicatesynced = @{}
 	note = @{ Cover = $true }

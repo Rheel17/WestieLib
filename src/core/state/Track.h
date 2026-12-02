@@ -7,7 +7,7 @@
 
 namespace westie::core {
 
-enum class TrackStatus { Pending, Downloaded, Failed, Orphaned, Kept };
+enum class TrackStatus { Pending, Downloaded, Failed, Orphaned, Kept, Excluded };
 
 enum class TrackFailure { None, NoMatch, Search, Download };
 

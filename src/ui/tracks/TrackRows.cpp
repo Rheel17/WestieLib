@@ -32,6 +32,7 @@ StatusTab status_tab(core::TrackStatus status) {
     case core::TrackStatus::Failed:     return StatusTab::Failed;
     case core::TrackStatus::Orphaned:   return StatusTab::Removed;
     case core::TrackStatus::Kept:       return StatusTab::Kept;
+    case core::TrackStatus::Excluded:   return StatusTab::Excluded;
     default:                            return StatusTab::Waiting;
     }
 }
@@ -178,12 +179,13 @@ StatusCounts status_counts(const std::vector<TrackRow>& rows) {
             ++counts.needs_review;
         }
         switch (row.counts_as) {
-        case StatusTab::Synced:  ++counts.synced; break;
-        case StatusTab::Waiting: ++counts.waiting; break;
-        case StatusTab::Failed:  ++counts.failed; break;
-        case StatusTab::Removed: ++counts.removed; break;
-        case StatusTab::Kept:    ++counts.kept; break;
-        default:                 break;
+        case StatusTab::Synced:   ++counts.synced; break;
+        case StatusTab::Waiting:  ++counts.waiting; break;
+        case StatusTab::Failed:   ++counts.failed; break;
+        case StatusTab::Removed:  ++counts.removed; break;
+        case StatusTab::Kept:     ++counts.kept; break;
+        case StatusTab::Excluded: ++counts.excluded; break;
+        default:                  break;
         }
     }
     return counts;

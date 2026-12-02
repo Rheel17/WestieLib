@@ -55,12 +55,13 @@ void check_match_choices() {
     add(state, "spotify:search", failed(core::TrackFailure::Search));
     add(state, "spotify:download", failed(core::TrackFailure::Download), matched(0.75));
     add(state, "ytm:listed00001", {});
+    add(state, "spotify:excluded", {.status = core::TrackStatus::Excluded, .failure = core::TrackFailure::NoMatch});
 
     CHECK(ui::needs_choice(state, "spotify:review") && ui::needs_choice(state, "spotify:noMatch"));
     CHECK(!ui::needs_choice(state, "spotify:accepted") && !ui::needs_choice(state, "spotify:confirmed"));
     // A failed search is tried again on the next update; a failed download has its match; a playlist's id isn't matched
     CHECK(!ui::needs_choice(state, "spotify:search") && !ui::needs_choice(state, "spotify:download") && !ui::needs_choice(state, "ytm:listed00001"));
-    CHECK(!ui::needs_choice(state, "spotify:gone"));
+    CHECK(!ui::needs_choice(state, "spotify:gone") && !ui::needs_choice(state, "spotify:excluded"));
 
     ui::MatchChoices choices;
     for (std::string track : {"spotify:noMatch", "spotify:accepted", "spotify:review", "spotify:search", "spotify:noMatch"}) {

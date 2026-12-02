@@ -15,6 +15,7 @@ void count(TrackCounts& counts, const core::State& state, const core::Track& tra
     case core::TrackStatus::Downloaded: ++counts.synced; break;
     case core::TrackStatus::Pending:    ++counts.waiting; break;
     case core::TrackStatus::Failed:     ++counts.failed; break;
+    case core::TrackStatus::Excluded:   ++counts.excluded; break;
     default:                            break;
     }
     if (shows_review(state, track)) {

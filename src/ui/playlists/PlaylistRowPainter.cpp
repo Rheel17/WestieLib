@@ -191,7 +191,7 @@ void PlaylistRowPainter::paint_name(HDC dc, framework::Rect line, const Playlist
 }
 
 void PlaylistRowPainter::paint_bar(HDC dc, framework::Rect line, const PlaylistRow& row) const {
-    std::wstring counts = std::format(L"{}/{}", row.counts.synced, row.counts.total);
+    std::wstring counts = std::format(L"{}/{}", row.counts.synced, row.counts.downloadable());
     draw_line(dc, counts, line.take_right(text_width(dc, counts)));
     line.take_right(dpi_.scale(BarGapDips));
 

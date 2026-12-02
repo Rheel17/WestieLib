@@ -163,7 +163,7 @@ Click-PlaylistRow $h 2
 $table = Get-TrackTable $h
 
 Select-ListRow $table 0
-Check 'Tell Me, to review: the card offers Choose match' ((Wait-TrackCard $h $TellKey) -like "* / Needs review / * / $ChooseMatch / Source / *") 'True'
+Check 'Tell Me, to review: the card offers Choose match and Exclude' ((Wait-TrackCard $h $TellKey) -like "* / Needs review / * / $ChooseMatch / Exclude / Source / *") 'True'
 Update-MenuStates $h
 $grayed = [W]::ItemsWithState([W]::GetMenu($h), 0x1)
 Check '  menu: Confirm match and Choose match enabled' "$($grayed -like '*&Confirm match*') $($grayed -like '*C&hoose match*')" 'False False'
@@ -256,7 +256,7 @@ Check 'Track > Choose match, the library''s song: merged into its track' "$(Wait
 	"pending [ytm:libSong0001,$TellKey]   | -")
 
 Select-ListRow $table 1
-Check 'Lost Song, no match: the card offers Choose match and Retry' ((Wait-TrackCard $h $LostKey) -like "* / No match found. / * / $ChooseMatch / Retry / Source / *") 'True'
+Check 'Lost Song, no match: the card offers Choose match, Exclude and Retry' ((Wait-TrackCard $h $LostKey) -like "* / No match found. / * / $ChooseMatch / Exclude / Retry / Source / *") 'True'
 # A row that needs a match opens the dialog on a double-click
 $open = Open-ChooseMatch $h { Double-Click-Row $table 1 }
 $dialog = $open.Dialog
@@ -340,6 +340,7 @@ Check 'Update: the dialog opens by itself for Drift Away, to review' "$([W]::Tex
 # Nowhere Song may be searched still as it opens
 for ($i = 0; $i -lt 50 -and -not [W]::IsWindowVisible([W]::GetDlgItem($first, 1213)); $i++) { Start-Sleep -Milliseconds 100 }
 Check '  Open by itself on | Next, once Nowhere Song waits too' (Get-OpenByItself $first) 'True True'
+Check '  Exclude, as Drift Away has no file' ([W]::IsWindowVisible([W]::GetDlgItem($first, 1214))) 'True'
 [void][W]::PostMessageW([W]::GetDlgItem($first, 1213), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
 Wait-Closed $first
 $second = Wait-ChoiceDialog $h
@@ -349,10 +350,10 @@ Check '  Next: the dialog for Nowhere Song, no match, no Next' (
 # BM_CLICK, as a click would
 [void][W]::SendMessageW([W]::GetDlgItem($second, 1212), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
 Check '  Open by itself turned off' (Get-OpenByItself $second) 'False False'
-[void][W]::PostMessageW([W]::GetDlgItem($second, 2), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+[void][W]::PostMessageW([W]::GetDlgItem($second, 1214), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
 Wait-Closed $second
 Start-Sleep -Milliseconds 500
-Check '  Cancel: no other dialog | saved off | the tracks as the update left them' (
+Check '  Exclude: no other dialog | saved off | Drift Away left to review, Nowhere Song excluded' (
 	"$([W]::OwnedWindow($h) -eq [IntPtr]::Zero) | $(Get-SavedOpenByItself) | $(Get-SavedTrack 'spotify:spDriftAway00000000004') | $(Get-SavedTrack 'spotify:spNowhere0000000000005')") (
-	'True | False | pending [spotify:spDriftAway00000000004]   | failed [spotify:spNowhere0000000000005]  noMatch')
+	'True | False | pending [spotify:spDriftAway00000000004]   | excluded [spotify:spNowhere0000000000005]  noMatch')
 Stop-App $app

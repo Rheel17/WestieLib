@@ -10,8 +10,8 @@ namespace westie::core {
 
 std::optional<std::string> apply_match(State& state, const std::string& track_key, const Match& match) {
     auto track = state.tracks.find(track_key);
-    // The user may have chosen a match while this one ran
-    if (track == state.tracks.end() || !track->second.ytm_override.empty()) {
+    // The user may have chosen a match, or excluded the track, while this one ran
+    if (track == state.tracks.end() || !track->second.ytm_override.empty() || track->second.status == TrackStatus::Excluded) {
         return std::nullopt;
     }
     const std::string* source = match_source_of(state, track->second);
@@ -40,7 +40,7 @@ std::optional<std::string> apply_match(State& state, const std::string& track_ke
 
 void apply_match_failure(State& state, const std::string& track_key, TrackFailure failure, std::string error) {
     auto track = state.tracks.find(track_key);
-    if (track == state.tracks.end()) {
+    if (track == state.tracks.end() || track->second.status == TrackStatus::Excluded) {
         return;
     }
     track->second.status = TrackStatus::Failed;

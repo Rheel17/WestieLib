@@ -14,6 +14,7 @@
 #include "ResourceIds.h"
 #include "core/library/ResolveRemovals.h"
 #include "core/matching/ConfirmMatch.h"
+#include "core/matching/ExcludeTracks.h"
 #include "core/matching/YtmOverride.h"
 #include "core/playlists/AddPlaylist.h"
 #include "core/playlists/RemovePlaylist.h"
@@ -60,6 +61,11 @@ constexpr UINT_PTR ChoiceTimer = 2;
 constexpr std::chrono::seconds StateInterval{1};
 // How soon Choose a match tries again to open by itself, after something kept it from it
 constexpr std::chrono::milliseconds ChoiceRetry{1000};
+
+bool can_exclude(const core::State& state, const TrackRow& row) {
+    auto track = state.tracks.find(row.track);
+    return track != state.tracks.end() && core::can_exclude(state, track->second);
+}
 
 // It needs review, or the Matcher found nothing for it
 bool needs_match(const core::State& state, const TrackRow& row) {
@@ -483,6 +489,7 @@ void MainWindow::layout_panels() {
 }
 
 CommandState MainWindow::command_state() const {
+    std::shared_ptr<const core::State> state = library_.snapshot();
     std::vector<TrackRow> selected = tracks_.selected_rows();
     TrackPages pages = selected_track_pages();
     return {
@@ -494,6 +501,8 @@ CommandState MainWindow::command_state() const {
         .review_selected = selected.size() == 1 && selected.front().status == StatusTab::NeedsReview,
         .matched_entry_selected = selected.size() == 1 && core::is_matched_entry(*library_.snapshot(), selected.front().key),
         .failed_selected = std::ranges::any_of(selected, [](const TrackRow& row) { return row.counts_as == StatusTab::Failed; }),
+        .excludable_selected = std::ranges::any_of(selected, [&](const TrackRow& row) { return can_exclude(*state, row); }),
+        .excluded_selected = std::ranges::any_of(selected, [](const TrackRow& row) { return row.counts_as == StatusTab::Excluded; }),
         .removed_selected = std::ranges::any_of(selected, [](const TrackRow& row) { return row.counts_as == StatusTab::Removed; }),
         .deletable_selected =
                 std::ranges::any_of(selected, [](const TrackRow& row) { return row.counts_as == StatusTab::Removed || row.counts_as == StatusTab::Kept; }),
@@ -535,6 +544,8 @@ void MainWindow::run_command(CommandId command) {
     case CommandId::ConfirmMatch:           confirm_match(); return;
     case CommandId::ChooseMatch:            choose_match(); return;
     case CommandId::Retry:                  retry_selected(); return;
+    case CommandId::Exclude:                exclude_selected(); return;
+    case CommandId::IncludeAgain:           include_selected(); return;
     case CommandId::Keep:                   keep_selected(); return;
     case CommandId::DeleteFiles:            delete_selected(); return;
     case CommandId::ShowInFolder:           show_selected_in_folder(); return;
@@ -637,13 +648,18 @@ void MainWindow::choose_match() {
 
 ChooseMatchEnd MainWindow::run_choose_match(MatchChoice choice, bool next) {
     std::string source = choice.source;
+    std::shared_ptr<const core::State> state = library_.snapshot();
+    auto entry = state->sources.find(source);
+    std::string track = entry == state->sources.end() ? std::string() : entry->second.track;
+    auto found = state->tracks.find(track);
+    bool exclude = found != state->tracks.end() && core::can_exclude(*state, found->second);
     // YouTube Music doesn't answer the dialog's searches while yt-dlp downloads
     core::DownloadHold hold = sync_.hold_downloads();
     choose_match_dialog_.emplace(
             std::move(choice),
             candidate_search_,
             [this](const std::string& ytm_id) { return library_result_title(*library_.snapshot(), ytm_id); },
-            ChooseMatchOptions{.window_dips = choose_match_dips_, .open_by_itself = settings_.open_choose_match, .next = next}
+            ChooseMatchOptions{.window_dips = choose_match_dips_, .open_by_itself = settings_.open_choose_match, .next = next, .exclude = exclude}
     );
     ChooseMatchOutcome outcome = choose_match_dialog_->choose(hwnd());
     choose_match_dips_ = choose_match_dialog_->window_dips();
@@ -654,6 +670,9 @@ ChooseMatchEnd MainWindow::run_choose_match(MatchChoice choice, bool next) {
     }
     if (outcome.end == ChooseMatchEnd::Chosen) {
         core::set_ytm_override(library_, logger_, source, outcome.ytm_id);
+        show_playlists();
+    } else if (outcome.end == ChooseMatchEnd::Excluded) {
+        core::exclude_tracks(library_, logger_, {track});
         show_playlists();
     }
     return outcome.end;
@@ -725,6 +744,23 @@ void MainWindow::retry_selected() {
         match_choices_.start_update();
     }
     sync_.retry(selected_tracks_in({StatusTab::Failed}) | std::views::transform(&TrackRow::track) | std::ranges::to<std::vector>());
+    show_playlists();
+}
+
+void MainWindow::exclude_selected() {
+    std::shared_ptr<const core::State> state = library_.snapshot();
+    std::vector<std::string> tracks;
+    for (const TrackRow& row : tracks_.selected_rows()) {
+        if (can_exclude(*state, row) && !std::ranges::contains(tracks, row.track)) {
+            tracks.push_back(row.track);
+        }
+    }
+    core::exclude_tracks(library_, logger_, tracks);
+    show_playlists();
+}
+
+void MainWindow::include_selected() {
+    core::include_tracks(library_, logger_, selected_tracks_in({StatusTab::Excluded}) | std::views::transform(&TrackRow::track) | std::ranges::to<std::vector>());
     show_playlists();
 }
 

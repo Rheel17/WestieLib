@@ -24,7 +24,7 @@ SelectionCard::SelectionCard(HWND parent) :
         section_(hwnd(), L"Status"),
         // Needs review counts under the track's status
         rows_{
-            status_row(StatusTab::Synced), status_row(StatusTab::Waiting), status_row(StatusTab::Failed), status_row(StatusTab::Removed),
+            status_row(StatusTab::Synced), status_row(StatusTab::Waiting), status_row(StatusTab::Failed), status_row(StatusTab::Removed), status_row(StatusTab::Excluded),
             status_row(StatusTab::Kept),
         },
         all_removed_(hwnd(), L"No longer in any playlist. Their files are still in the library.", {.color = framework::TextColor::Gray, .wrap = true}) {}

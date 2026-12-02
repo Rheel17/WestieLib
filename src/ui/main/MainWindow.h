@@ -160,6 +160,8 @@ private:
     void on_core_events();
     std::vector<TrackRow> selected_tracks_in(std::initializer_list<StatusTab> tabs) const;
     void retry_selected();
+    void exclude_selected();
+    void include_selected();
     void keep_selected();
     void delete_selected();
     void show_selected_in_folder() const;

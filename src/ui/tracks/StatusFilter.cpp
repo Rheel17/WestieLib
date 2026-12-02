@@ -13,11 +13,11 @@ namespace westie::ui {
 namespace {
 
 constexpr std::array Tabs = {
-    StatusTab::All, StatusTab::Synced, StatusTab::Waiting, StatusTab::NeedsReview, StatusTab::Failed, StatusTab::Duplicates, StatusTab::Removed, StatusTab::Kept,
+    StatusTab::All, StatusTab::Synced, StatusTab::Waiting, StatusTab::NeedsReview, StatusTab::Failed, StatusTab::Duplicates, StatusTab::Removed, StatusTab::Kept, StatusTab::Excluded,
 };
 
 bool always_shown(StatusTab tab) {
-    return tab != StatusTab::Removed && tab != StatusTab::Kept && tab != StatusTab::Duplicates;
+    return tab != StatusTab::Removed && tab != StatusTab::Kept && tab != StatusTab::Excluded && tab != StatusTab::Duplicates;
 }
 
 }

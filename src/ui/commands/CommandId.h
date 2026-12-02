@@ -16,6 +16,8 @@ enum class CommandId : WORD {
     ChooseMatch,
     EditTrack,
     Retry,
+    Exclude,
+    IncludeAgain,
     Keep,
     DeleteFiles,
     ShowInFolder,

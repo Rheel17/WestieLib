@@ -72,7 +72,10 @@ public static class FakeYtDlp {
 		if (id.StartsWith("bad") || (File.Exists(failing) && Array.IndexOf(File.ReadAllLines(failing), id) >= 0)) {
 			// yt-dlp.exe writes such a line in the ANSI code page, whatever PYTHONIOENCODING says
 			if (id.StartsWith("bad")) {
-				Write(Console.OpenStandardError(), "ERROR: [youtube] " + id + ": Sign in to confirm you" + (char)0x2019 + "re not a bot\n", Encoding.GetEncoding(1252));
+				// The whole of yt-dlp's bot check, two spaces around its link as yt-dlp writes it
+				Write(Console.OpenStandardError(), "ERROR: [youtube] " + id + ": Sign in to confirm you" + (char)0x2019 + "re not a bot. This helps protect our community. " +
+					"Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  " +
+					"for how to manually pass cookies.\n", Encoding.GetEncoding(1252));
 				return 1;
 			}
 			Write(Console.OpenStandardError(), "WARNING: [youtube] " + id + ": Some formats may be missing\nERROR: [youtube] " + id + ": Requested format is not available\n");
